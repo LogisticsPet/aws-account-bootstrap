@@ -47,6 +47,13 @@ Resources:
       Roles:
         - !Ref GitHubActionsOIDCProviderRole
       PolicyDocument: !Rain::Include eks-policy.json
+  SeedPolicy:
+    Type: "AWS::IAM::Policy"
+    Properties:
+      PolicyName: SeedPolicy
+      Roles:
+        - !Ref GitHubActionsOIDCProviderRole
+      PolicyDocument: !Rain::Include seed-policy.json
   GitHubActionsOIDCProviderRole:
     Type: "AWS::IAM::Role"
     Properties:
@@ -61,7 +68,7 @@ Resources:
               StringEquals:
                 "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
               StringLike:
-                "token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubOrg}/*:ref:refs/heads/*"
+                "token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubOrg}/core-bootstrap:ref:refs/heads/main"
             Action: "sts:AssumeRoleWithWebIdentity"
             Effect: "Allow"
             Principal:

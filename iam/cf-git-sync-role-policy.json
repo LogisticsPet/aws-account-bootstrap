@@ -30,6 +30,30 @@
     {
       "Effect": "Allow",
       "Action": [
+        "secretsmanager:CreateSecret",
+        "secretsmanager:DescribeSecret",
+        "secretsmanager:UpdateSecret",
+        "secretsmanager:PutSecretValue",
+        "secretsmanager:DeleteSecret",
+        "secretsmanager:TagResource",
+        "secretsmanager:UntagResource",
+        "secretsmanager:GetResourcePolicy"
+      ],
+      "Resource": [
+        "arn:aws:secretsmanager:*:<account-id>:secret:logistics/flux/github-app-*",
+        "arn:aws:secretsmanager:*:<account-id>:secret:logistics/children/*",
+        "arn:aws:secretsmanager:*:<account-id>:secret:logistics/cloudflare/*",
+        "arn:aws:secretsmanager:*:<account-id>:secret:logistics/idp/*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetRandomPassword",
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
         "events:PutRule",
         "events:PutTargets",
         "Events:DescribeRule"
@@ -53,6 +77,11 @@
         "iam:GetRolePolicy"
       ],
       "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iam:UpdateAssumeRolePolicy",
+      "Resource": "arn:aws:iam::<account-id>:role/GitHubActionsOIDCProviderRole"
     },
     {
       "Action": [

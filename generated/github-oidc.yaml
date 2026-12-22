@@ -57,7 +57,9 @@ Resources:
             Action:
               - secretsmanager:GetSecretValue
               - secretsmanager:DescribeSecret
-            Resource: !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:logistics/flux/*
+            Resource:
+              - !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:logistics/flux/*
+              - !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:logistics/cloudflare/*
 
   VpcPolicy:
     Type: AWS::IAM::Policy
@@ -380,6 +382,52 @@ Resources:
             Resource:
               - !Sub arn:aws:eks:*:${AWS::AccountId}:access-entry/*/role/${AWS::AccountId}/${GitHubActionsRole}/*
 
+  SeedPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: SeedPolicy
+      Roles:
+        - !Ref GitHubActionsOIDCProviderRole
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - cloudformation:*ChangeSet
+              - cloudformation:DescribeStack*
+              - cloudformation:CreateStack
+              - cloudformation:UpdateStack
+              - cloudformation:DeleteStack
+              - cloudformation:GetTemplate
+            Resource: !Sub arn:aws:cloudformation:*:${AWS::AccountId}:stack/core/*
+          - Effect: Allow
+            Action:
+              - cloudformation:GetTemplateSummary
+              - cloudformation:ValidateTemplate
+              - ec2:Describe*
+              - route53:ListQueryLoggingConfigs
+            Resource: '*'
+          - Effect: Allow
+            Action:
+              - eks:CreatePodIdentityAssociation
+              - eks:DescribePodIdentityAssociation
+              - eks:DeletePodIdentityAssociation
+              - eks:ListPodIdentityAssociations
+              - eks:DescribeUpdate
+              - eks:ListTagsForResource
+              - eks:TagResource
+            Resource:
+              - !Sub arn:aws:eks:*:${AWS::AccountId}:cluster/*
+              - !Sub arn:aws:eks:*:${AWS::AccountId}:podidentityassociation/*
+          - Effect: Allow
+            Action:
+              - iam:TagRole
+              - iam:UntagRole
+            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/*
+          - Effect: Allow
+            Action: iam:CreateServiceLinkedRole
+            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/aws-service-role/*
+
   GitHubActionsOIDCProviderRole:
     Type: AWS::IAM::Role
     Properties:
@@ -394,7 +442,7 @@ Resources:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
               StringLike:
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOrg}/*:ref:refs/heads/*
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOrg}/core-bootstrap:ref:refs/heads/main
             Action: sts:AssumeRoleWithWebIdentity
             Effect: Allow
             Principal:
