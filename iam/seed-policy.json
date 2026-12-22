@@ -1,0 +1,53 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:*ChangeSet",
+        "cloudformation:DescribeStack*",
+        "cloudformation:CreateStack",
+        "cloudformation:UpdateStack",
+        "cloudformation:DeleteStack",
+        "cloudformation:GetTemplate"
+      ],
+      "Resource": "arn:aws:cloudformation:*:${AWS::AccountId}:stack/core/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:GetTemplateSummary",
+        "cloudformation:ValidateTemplate",
+        "ec2:Describe*",
+        "route53:ListQueryLoggingConfigs"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "eks:CreatePodIdentityAssociation",
+        "eks:DescribePodIdentityAssociation",
+        "eks:DeletePodIdentityAssociation",
+        "eks:ListPodIdentityAssociations",
+        "eks:DescribeUpdate",
+        "eks:ListTagsForResource",
+        "eks:TagResource"
+      ],
+      "Resource": [
+        "arn:aws:eks:*:${AWS::AccountId}:cluster/*",
+        "arn:aws:eks:*:${AWS::AccountId}:podidentityassociation/*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["iam:TagRole", "iam:UntagRole"],
+      "Resource": "arn:aws:iam::${AWS::AccountId}:role/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iam:CreateServiceLinkedRole",
+      "Resource": "arn:aws:iam::${AWS::AccountId}:role/aws-service-role/*"
+    }
+  ]
+}

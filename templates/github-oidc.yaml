@@ -47,6 +47,13 @@ Resources:
       Roles:
         - !Ref GitHubActionsOIDCProviderRole
       PolicyDocument: !Rain::Include eks-policy.json
+  SeedPolicy:
+    Type: "AWS::IAM::Policy"
+    Properties:
+      PolicyName: SeedPolicy
+      Roles:
+        - !Ref GitHubActionsOIDCProviderRole
+      PolicyDocument: !Rain::Include seed-policy.json
   GitHubActionsOIDCProviderRole:
     Type: "AWS::IAM::Role"
     Properties:
