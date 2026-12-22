@@ -79,6 +79,11 @@
       "Resource": "*"
     },
     {
+      "Effect": "Allow",
+      "Action": "iam:UpdateAssumeRolePolicy",
+      "Resource": "arn:aws:iam::<account-id>:role/GitHubActionsOIDCProviderRole"
+    },
+    {
       "Action": [
         "kms:ListAliases",
         "kms:TagResource",

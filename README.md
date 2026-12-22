@@ -104,6 +104,11 @@ To use these templates, follow these steps:
       "Resource": "*"
     },
     {
+      "Effect": "Allow",
+      "Action": "iam:UpdateAssumeRolePolicy",
+      "Resource": "arn:aws:iam::<account-id>:role/GitHubActionsOIDCProviderRole"
+    },
+    {
       "Action": [
         "dynamodb:CreateTable",
         "dynamodb:DescribeTable",
