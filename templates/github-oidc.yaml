@@ -67,7 +67,9 @@ Resources:
           - Condition:
               StringEquals:
                 "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
-                "token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubOrg}/core-bootstrap:ref:refs/heads/main"
+                # GitHub's immutable subject: the organisation and repository IDs follow the names. See
+                # gh api repos/LogisticsPet/core-bootstrap/actions/oidc/customization/sub
+                "token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubOrg}@191612271/core-bootstrap@771132252:ref:refs/heads/main"
             Action: "sts:AssumeRoleWithWebIdentity"
             Effect: "Allow"
             Principal:
