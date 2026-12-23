@@ -58,8 +58,11 @@ Resources:
               - secretsmanager:GetSecretValue
               - secretsmanager:DescribeSecret
             Resource:
-              - !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:logistics/flux/*
-              - !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:logistics/cloudflare/*
+              - !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:logistics/flux/github-app-*
+              - !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:logistics/core/*
+          - Effect: Allow
+            Action: secretsmanager:DescribeSecret
+            Resource: !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:logistics/cloudflare/api-token-*
 
   VpcPolicy:
     Type: AWS::IAM::Policy
@@ -301,21 +304,24 @@ Resources:
               - !Sub arn:aws:logs:*:${AWS::AccountId}:log-group:/aws/eks/*/cluster:log-stream:*
           - Effect: Allow
             Action:
-              - iam:CreateRole
-              - iam:PutRolePolicy
               - iam:GetRole
               - iam:ListRolePolicies
               - iam:GetRolePolicy
               - iam:ListAttachedRolePolicies
+              - iam:ListInstanceProfilesForRole
+            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/*
+          - Effect: Allow
+            Action:
+              - iam:CreateRole
+              - iam:PutRolePolicy
               - iam:AttachRolePolicy
               - iam:PassRole
               - iam:DetachRolePolicy
-              - iam:ListInstanceProfilesForRole
               - iam:RemoveRoleFromInstanceProfile
               - iam:DeleteRolePolicy
               - iam:DeleteRole
               - iam:UpdateAssumeRolePolicy
-            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/*
+            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/core-*
           - Effect: Allow
             Action:
               - ec2:RevokeSecurityGroupEgress
@@ -405,7 +411,9 @@ Resources:
               - cloudformation:GetTemplateSummary
               - cloudformation:ValidateTemplate
               - ec2:Describe*
-              - route53:ListQueryLoggingConfigs
+              - elasticloadbalancing:DescribeLoadBalancers
+              - elasticloadbalancing:DescribeTags
+              - route53:ListHostedZonesByName
             Resource: '*'
           - Effect: Allow
             Action:
@@ -420,10 +428,22 @@ Resources:
               - !Sub arn:aws:eks:*:${AWS::AccountId}:cluster/*
               - !Sub arn:aws:eks:*:${AWS::AccountId}:podidentityassociation/*
           - Effect: Allow
+            Action: eks:CreateAccessEntry
+            Resource: !Sub arn:aws:eks:*:${AWS::AccountId}:cluster/core-eks
+          - Effect: Allow
+            Action:
+              - eks:DescribeAccessEntry
+              - eks:UpdateAccessEntry
+              - eks:DeleteAccessEntry
+              - eks:AssociateAccessPolicy
+              - eks:DisassociateAccessPolicy
+              - eks:ListAssociatedAccessPolicies
+            Resource: !Sub arn:aws:eks:*:${AWS::AccountId}:access-entry/core-eks/user/${AWS::AccountId}/*
+          - Effect: Allow
             Action:
               - iam:TagRole
               - iam:UntagRole
-            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/*
+            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/core-*
           - Effect: Allow
             Action: iam:CreateServiceLinkedRole
             Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/aws-service-role/*
@@ -441,7 +461,6 @@ Resources:
           - Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-              StringLike:
                 token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOrg}/core-bootstrap:ref:refs/heads/main
             Action: sts:AssumeRoleWithWebIdentity
             Effect: Allow
