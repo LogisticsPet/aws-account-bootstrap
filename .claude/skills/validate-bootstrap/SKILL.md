@@ -6,10 +6,12 @@ description: Offline validation of the CloudFormation templates and shell script
 From the repository root:
 
 ```bash
-cfn-lint templates/secrets.yaml templates/ecr-registry.yaml generated/*.yaml
+cfn-lint templates/secrets.yaml generated/*.yaml
 for f in iam/*.json; do python3 -m json.tool "$f" >/dev/null || echo "BAD $f"; done
 find . -name '*.sh' -exec bash -n {} \;
-[ -f core.yaml ] && cfn-lint core.yaml
+cfn-lint core.yaml
+command -v shellcheck >/dev/null && shellcheck --severity=warning scripts/*.sh
+for f in .github/workflows/*; do ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$f" || echo "BAD $f"; done
 ```
 
 `templates/` that use `!Rain::Include` cannot be linted directly. To render one as CI does, run

@@ -16,14 +16,14 @@ jobs:
     steps:
       - name: Create GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         with:
           client-id: ${{ secrets.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
           permission-contents: write
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.ref }}
@@ -37,10 +37,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Cloud Formation Linter with Latest Version
-        uses: scottbrenner/cfn-lint-action@v2
+        uses: scottbrenner/cfn-lint-action@be676baed6db1a0d44f2f3ea59554623dc5b4109 # v2
 
       - name: Setup python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.15.3'
 
@@ -59,29 +59,29 @@ jobs:
       - name: Build Github Actions template
         run: ./rain package templates/github-oidc.yaml | tee ./generated/github-oidc.yaml
 
-      - name: Build ECR template
-        run: ./rain package templates/ecr-registry.yaml | tee ./generated/ecr-registry.yaml
-
       - name: Build Secrets template
         run: ./rain package templates/secrets.yaml | tee ./generated/secrets.yaml
 
       - name: Upload Github Actions Template
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           path: generated/terraform-state.yaml
           name: terraform-cloud-template.yaml
             
       - name: Upload Terraform Cloud Template
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           path: generated/github-oidc.yaml
           name: github-actions-template.yaml
 
       - name: Run Linter.
-        run: cfn-lint generated/*.yaml
+        run: cfn-lint core.yaml generated/*.yaml
+
+      - name: Check scripts
+        run: shellcheck --severity=warning scripts/*.sh
 
       - name: Commit rendered changes
-        uses: EndBug/add-and-commit@v11.1.1
+        uses: EndBug/add-and-commit@cc9c08ba6c8df3b93a8f2db63e89b98368ae2ae8 # v11.1.1
         with:
           author_name: iam-ci-bot
           author_email: iam-ci-bot@logisticsonline.uk

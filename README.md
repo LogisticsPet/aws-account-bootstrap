@@ -1,5 +1,7 @@
 # Cloud Formation stacks for account bootstrapping <!-- {docsify-ignore} -->
 
+This repository bootstraps the AWS account and seeds the [`core` platform](#core-platform).
+
 In order to enable GitHub Actions to create resources in AWS, it's essential to set up AWS Authentication. The preferred method involves configuring an OIDC provider, which leverages OIDC to acquire the short-lived credentials necessary for performing actions.
 
 To establish the OIDC provider, IAM Role, and IAM Policy, CloudFormation stacks have been defined.
@@ -9,9 +11,8 @@ To establish the OIDC provider, IAM Role, and IAM Policy, CloudFormation stacks 
 The following CloudFormation templates are available:
 
 1. `templates/terraform-state.yaml`: This template sets up a S3 Bucket and DynamoDB table for terraform state storing and locking.
-2. `templates/github.yaml`: This template sets up an OIDC provider, IAM Role and IAM Policy with Required policy set of permissions for GitHub authentication.
-3. `templates/ecr-registry.yaml`: This template sets up a private ECR registry for storing Docker images and Helm charts.
-4. `templates/secrets.yaml`: This template sets up the [Secrets Manager entries](#secrets) that the platforms read through External Secrets Operator.
+2. `templates/github-oidc.yaml`: This template sets up an OIDC provider, IAM Role and IAM Policy with Required policy set of permissions for GitHub authentication.
+3. `templates/secrets.yaml`: This template sets up the [Secrets Manager entries](#secrets) that the platforms read through External Secrets Operator.
 
 ## Usage
 
@@ -66,7 +67,7 @@ To use these templates, follow these steps:
       ],
       "Resource": [
         "arn:aws:secretsmanager:*:<account-id>:secret:logistics/flux/github-app-*",
-        "arn:aws:secretsmanager:*:<account-id>:secret:logistics/children/*",
+        "arn:aws:secretsmanager:*:<account-id>:secret:logistics/core/*",
         "arn:aws:secretsmanager:*:<account-id>:secret:logistics/cloudflare/*",
         "arn:aws:secretsmanager:*:<account-id>:secret:logistics/idp/*"
       ]
@@ -206,6 +207,51 @@ To use these templates, follow these steps:
 }
 ```
 
+## Core platform
+
+`core.yaml` creates only what Flux and Crossplane cannot create for themselves: the network, the
+EKS Auto Mode cluster (version pinned, standard support) and the identities needed to start.
+Everything else is declared in `platform-gitops`. The DNS zone of `core` is
+`platform.<ROOT_DOMAIN>`. Run it from GitHub Actions, on `main`:
+**Core create** and **Core destroy**.
+
+### Before the first run
+
+1. The `github-oidc` and `secrets` stacks are up to date, the latter in the region set in
+   `config.env`.
+2. The values under [Secrets](#secrets) are filled in. **Core create** stops before creating
+   anything if the GitHub App entries or the Cloudflare token are missing.
+3. The repository secret `AWS_ROLE_ARN` exists. The other settings are in `config.env`; the ACME email
+   is in `platform-gitops`, `platforms/core/flux/platform-settings.yaml`.
+
+`config.env` points at the Let's Encrypt staging server. The production server allows 5 identical
+certificates a week.
+
+### What create does
+
+Deploys the stack `core`, installs Flux, publishes the `platform-vars` ConfigMap, copies the GitHub
+App credentials into the Secret `flux-system/flux-git-auth`, points Flux at
+`platform-gitops` (`platforms/core/flux`) and waits until every Kustomization is ready. It prints a
+status report, also when it fails. External Secrets Operator later takes the Secret over.
+
+### What destroy does
+
+Refuses while any `Platform` exists, because that would delete the platform's cloud resources; the
+script prints the commands to delete them. Then it suspends Flux, removes workloads, load balancers
+and volumes, deletes the Crossplane composite and managed resources (DNS zone and delegation
+included), deletes the stack and checks for leftovers. ECR repositories are kept.
+
+It stops before deleting the stack when something is left behind. Fix the cause and run it again. A
+failed leftover check lists what to remove by hand.
+
+### Cluster access
+
+The role that created the stack and the IAM user named in `core.yaml` are cluster admins.
+
+```bash
+aws eks update-kubeconfig --name core-eks --region eu-central-1
+```
+
 ## Secrets
 
 AWS Secrets Manager is the only source of secrets for the platforms. The `secrets` stack creates the
@@ -225,18 +271,18 @@ only the value. Do not pass values on the command line or keep them in files.
 
 | Secret | What to put in it |
 |---|---|
-| `logistics/flux/github-app-client-id` | Client ID of the GitHub App that Flux on `core` uses |
+| `logistics/flux/github-app-client-id` | Client ID of the GitHub App that Flux uses on `core` and on child platforms |
 | `logistics/flux/github-app-private-key` | Private key of that app: the whole `.pem` file, including the `BEGIN` and `END` lines |
-| `logistics/children/ssh-private-key` | Private SSH key that child platforms pull Git with. Not the control plane's key |
-| `logistics/children/ssh-known-hosts` | `known_hosts` lines for `github.com` |
+| `logistics/core/admin-user-name` | Optional: the IAM user that gets `kubectl` and console access to `core` |
 | `logistics/cloudflare/api-token` | Cloudflare API token that can edit DNS in the root domain's zone |
 | `logistics/idp/github-oauth` | JSON with the keys `clientId`, `clientSecret` (GitHub OAuth app) and `token` (GitHub personal access token) |
 | `logistics/idp/rds-password` | Nothing: generated |
 | `logistics/idp/session-secret` | Nothing: generated |
 
-The GitHub App has `Contents: Read-only` and is installed only on the GitOps and `platform-apis`
-repositories. The old `logistics/flux/ssh-*` secrets are not part of the stack and are no longer used by
-`core`.
+The GitHub App has `Contents: Read-only` and is installed only on the `platform-gitops` and
+`platform-apis` repositories.
+
+Child platforms use the same app: its key is copied to every child cluster.
 
 ### Changing or deleting the stack
 

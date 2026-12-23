@@ -41,7 +41,7 @@
       ],
       "Resource": [
         "arn:aws:secretsmanager:*:<account-id>:secret:logistics/flux/github-app-*",
-        "arn:aws:secretsmanager:*:<account-id>:secret:logistics/children/*",
+        "arn:aws:secretsmanager:*:<account-id>:secret:logistics/core/*",
         "arn:aws:secretsmanager:*:<account-id>:secret:logistics/cloudflare/*",
         "arn:aws:secretsmanager:*:<account-id>:secret:logistics/idp/*"
       ]
