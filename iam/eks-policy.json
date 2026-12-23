@@ -85,22 +85,28 @@
         {
             "Effect": "Allow",
             "Action": [
-                "iam:CreateRole",
-                "iam:PutRolePolicy",
                 "iam:GetRole",
                 "iam:ListRolePolicies",
                 "iam:GetRolePolicy",
                 "iam:ListAttachedRolePolicies",
+                "iam:ListInstanceProfilesForRole"
+            ],
+            "Resource": "arn:aws:iam::${AWS::AccountId}:role/*"
+        },
+        {
+            "Effect": "Allow",
+            "Action": [
+                "iam:CreateRole",
+                "iam:PutRolePolicy",
                 "iam:AttachRolePolicy",
                 "iam:PassRole",
                 "iam:DetachRolePolicy",
-                "iam:ListInstanceProfilesForRole",
                 "iam:RemoveRoleFromInstanceProfile",
                 "iam:DeleteRolePolicy",
                 "iam:DeleteRole",
                 "iam:UpdateAssumeRolePolicy"
             ],
-            "Resource": "arn:aws:iam::${AWS::AccountId}:role/*"
+            "Resource": "arn:aws:iam::${AWS::AccountId}:role/core-*"
         },
         {
             "Effect": "Allow",

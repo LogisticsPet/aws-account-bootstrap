@@ -67,7 +67,6 @@ Resources:
           - Condition:
               StringEquals:
                 "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
-              StringLike:
                 "token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubOrg}/core-bootstrap:ref:refs/heads/main"
             Action: "sts:AssumeRoleWithWebIdentity"
             Effect: "Allow"

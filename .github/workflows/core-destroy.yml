@@ -1,0 +1,33 @@
+name: Core destroy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+# Never create and destroy at the same time.
+concurrency:
+  group: core
+
+jobs:
+  destroy:
+    runs-on: ubuntu-latest
+    # The role session lasts one hour.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Load settings
+        run: grep -E '^[A-Z_]+=' config.env >> "$GITHUB_ENV"
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          # The logs of this repository are public.
+          mask-aws-account-id: true
+
+      - name: Destroy core platform
+        run: bash scripts/destroy.sh
