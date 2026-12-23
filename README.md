@@ -237,8 +237,8 @@ status report, also when it fails. External Secrets Operator later takes the Sec
 ### What destroy does
 
 Refuses while any `Platform` exists, because that would delete the platform's cloud resources; the
-script prints the commands to delete them. Then it suspends Flux, removes workloads, load balancers
-and volumes, deletes the Crossplane composite and managed resources (DNS zone and delegation
+script prints the commands to delete them. Then it suspends Flux, deletes the Prometheus operator's
+resources, removes workloads, load balancers and volumes, deletes the Crossplane composite and managed resources (DNS zone and delegation
 included), deletes the stack and checks for leftovers. ECR repositories are kept.
 
 It stops before deleting the stack when something is left behind. Fix the cause and run it again. A

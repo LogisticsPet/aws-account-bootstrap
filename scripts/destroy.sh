@@ -66,6 +66,16 @@ suspend_flux() {
   done
 }
 
+# The Prometheus operator adds finalizers that only it can remove. Uninstalling its Helm release
+# removes it first and then waits on those resources forever, so delete them while it still runs.
+delete_prometheus_resources() {
+  local kind
+  for kind in prometheuses prometheusagents alertmanagers thanosrulers; do
+    has_crd "$kind.monitoring.coreos.com" || continue
+    kubectl delete "$kind.monitoring.coreos.com" --all --all-namespaces --timeout=5m
+  done
+}
+
 # A composite resource re-creates what it composes, so it goes before the managed resources.
 # Only the top level ones: deleting them in the foreground removes what they compose, in order.
 delete_composites() {
@@ -90,6 +100,9 @@ cleanup_cluster() {
 
   echo "--- suspending Flux so nothing is re-created"
   suspend_flux
+
+  echo "--- deleting Prometheus operator resources"
+  delete_prometheus_resources
 
   # External Secrets stays too: managed resources may need the Secrets it owns to be
   # deleted, and uninstalling it removes its CRDs and with them those Secrets.
@@ -154,12 +167,13 @@ check_leftovers() {
     leftover "load balancer" "$found"
   done
 
-  found=$(aws ec2 describe-instances --query 'Reservations[].Instances[].InstanceId' --output text \
+  # Auto Mode instances and their volumes are hidden without --include-managed-resources.
+  found=$(aws ec2 describe-instances --include-managed-resources --query 'Reservations[].Instances[].InstanceId' --output text \
     --filters "Name=tag:eks:eks-cluster-name,Values=$cluster" \
     Name=instance-state-name,Values=pending,running,stopping,stopped)
   leftover "instance" "$found"
 
-  found=$(aws ec2 describe-volumes --query 'Volumes[].VolumeId' --output text \
+  found=$(aws ec2 describe-volumes --include-managed-resources --query 'Volumes[].VolumeId' --output text \
     --filters "Name=tag:eks:eks-cluster-name,Values=$cluster")
   leftover "volume" "$found"
 
