@@ -77,8 +77,8 @@ jobs:
       - name: Run Linter.
         run: cfn-lint core.yaml generated/*.yaml
 
-      - name: Check scripts
-        run: shellcheck --severity=warning scripts/*.sh
+      - name: Check workflows and their shell steps
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 
       - name: Commit rendered changes
         uses: EndBug/add-and-commit@cc9c08ba6c8df3b93a8f2db63e89b98368ae2ae8 # v11.1.1

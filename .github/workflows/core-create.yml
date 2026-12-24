@@ -1,3 +1,6 @@
+# Creates the core platform: the CloudFormation seed and Flux, pointed at platform-gitops.
+# Flux and Crossplane do the rest; no checkout of platform-gitops is needed. Safe to run again.
+# Secrets come from AWS Secrets Manager only; see README.md for what to fill in first.
 name: Core create
 
 on:
@@ -11,20 +14,33 @@ permissions:
 concurrency:
   group: core
 
+# Settings of core. This repository is public: nothing sensitive or personal belongs here.
+# AWS_REGION and ROOT_DOMAIN are in core-destroy.yml too; change both together.
+env:
+  AWS_REGION: eu-central-1
+  ROOT_DOMAIN: logisticsonline.nl
+  # Let's Encrypt staging while core is rebuilt often. Production:
+  # https://acme-v02.api.letsencrypt.org/directory
+  ACME_SERVER: https://acme-staging-v02.api.letsencrypt.org/directory
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
 jobs:
   create:
     runs-on: ubuntu-latest
     # The role session lasts one hour.
     timeout-minutes: 60
+    env:
+      STAGE: core
+      FLUX_VERSION: 2.10.2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac # v2.10.2
         with:
-          version: 2.10.2
-
-      - name: Load settings
-        run: grep -E '^[A-Z_]+=' config.env >> "$GITHUB_ENV"
+          version: ${{ env.FLUX_VERSION }}
 
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
         with:
@@ -33,5 +49,166 @@ jobs:
           # The logs of this repository are public.
           mask-aws-account-id: true
 
-      - name: Create core platform
-        run: bash scripts/create.sh
+      # Fail before creating anything if a secret is missing or obviously wrong. Values are never printed.
+      - name: Check secrets
+        run: |
+          read_secret() {
+            aws secretsmanager get-secret-value --secret-id "$1" --query SecretString --output text
+          }
+
+          client_id=$(read_secret logistics/flux/github-app-client-id)
+          if [[ ! $client_id =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "logistics/flux/github-app-client-id must hold only the client ID, stored as plaintext" >&2
+            exit 1
+          fi
+
+          private_key=$(read_secret logistics/flux/github-app-private-key)
+          if [[ ${private_key%%$'\n'*} != "-----BEGIN "*"PRIVATE KEY-----"* ]]; then
+            echo "logistics/flux/github-app-private-key must hold the whole .pem file, stored as plaintext" >&2
+            exit 1
+          fi
+
+          # Only External Secrets reads this one, so only check that a value was entered.
+          has_value=$(aws secretsmanager describe-secret --secret-id logistics/cloudflare/api-token \
+            --query "contains(values(VersionIdsToStages || \`{}\`)[], 'AWSCURRENT')" --output text)
+          if [[ $has_value != True ]]; then
+            echo "logistics/cloudflare/api-token has no value" >&2
+            exit 1
+          fi
+
+      # Optional: the IAM user that gets kubectl and console access. A secret without a value means
+      # nobody. Masked, because the next step's inputs are printed in the public log.
+      - name: Read admin user name
+        id: admin
+        run: |
+          has_value=$(aws secretsmanager describe-secret --secret-id logistics/core/admin-user-name \
+            --query "contains(values(VersionIdsToStages || \`{}\`)[], 'AWSCURRENT')" --output text)
+          [[ $has_value == True ]] || exit 0
+          name=$(aws secretsmanager get-secret-value --secret-id logistics/core/admin-user-name \
+            --query SecretString --output text)
+          echo "::add-mask::$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      # A first deploy that failed or was cancelled before execution leaves an empty stack in
+      # REVIEW_IN_PROGRESS, which the deploy action cannot update. It holds no resources.
+      - name: Remove a stack that was never created
+        run: |
+          if ! status=$(aws cloudformation describe-stacks --stack-name "$STAGE" \
+            --query 'Stacks[0].StackStatus' --output text 2>&1); then
+            [[ $status == *"does not exist"* ]] && exit 0
+            echo "$status" >&2
+            exit 1
+          fi
+          [[ $status == REVIEW_IN_PROGRESS ]] || exit 0
+          aws cloudformation delete-stack --stack-name "$STAGE"
+          aws cloudformation wait stack-delete-complete --stack-name "$STAGE"
+
+      - name: Deploy seed stack
+        id: stack
+        uses: aws-actions/aws-cloudformation-github-deploy@1d685da2b68ca2573123a1dbdf23755b7d6fc9a4 # v2.5.0
+        with:
+          name: ${{ env.STAGE }}
+          template: core.yaml
+          parameter-overrides: |
+            Stage: ${{ env.STAGE }}
+            AdminUserName: '${{ steps.admin.outputs.name }}'
+
+      - name: Connect to the cluster
+        id: kubeconfig
+        env:
+          CLUSTER_NAME: ${{ steps.stack.outputs.ClusterName }}
+        run: |
+          aws eks update-kubeconfig --name "$CLUSTER_NAME"
+          echo "CLUSTER=$CLUSTER_NAME" >> "$GITHUB_ENV"
+
+      - name: Install Flux
+        run: |
+          flux install --components-extra=image-reflector-controller,image-automation-controller
+
+      # Values Flux substitutes into ${VAR} placeholders.
+      - name: Publish platform-vars
+        run: |
+          output() {
+            aws cloudformation describe-stacks --stack-name "$STAGE" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+
+          account=$(aws sts get-caller-identity --query Account --output text)
+          issuer=$(output OidcIssuerUrl)
+
+          # core is the management control plane, hence the subdomain.
+          kubectl create configmap platform-vars -n flux-system \
+            --from-literal=ENV_PREFIX="$STAGE" \
+            --from-literal=DOMAIN="platform.$ROOT_DOMAIN" \
+            --from-literal=IDP_SECRETS_ROLE_ARN="$(output IdpSecretsRoleArn)" \
+            --from-literal=AWS_ACCOUNT_ID="$account" \
+            --from-literal=AWS_REGION="$AWS_REGION" \
+            --from-literal=CLUSTER_NAME="$CLUSTER" \
+            --from-literal=CLUSTER_SECURITY_GROUP_ID="$(output ClusterSecurityGroupId)" \
+            --from-literal=EKS_NODE_ROLE_NAME="$(output NodeRoleName)" \
+            --from-literal=VPC_ID="$(output VpcId)" \
+            --from-literal=OIDC_PROVIDER_ARN="$(output OidcProviderArn)" \
+            --from-literal=OIDC_PROVIDER_URL="${issuer#https://}" \
+            --from-literal=CERT_ISSUER_NAME="$STAGE-acme-cert-issuer" \
+            --from-literal=ACME_SERVER="$ACME_SERVER" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      # Flux pulls platform-gitops as a GitHub App. External Secrets, installed from that repository,
+      # takes this Secret over later. Server-side apply keeps no copy of the key in an annotation, and
+      # --force-conflicts lets a re-run write fields that External Secrets owns by then.
+      - name: Create Git credentials for Flux
+        run: |
+          # The credentials are on disk only while this step runs.
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+
+          read_secret() {
+            aws secretsmanager get-secret-value --secret-id "$1" --query SecretString --output text
+          }
+
+          client_id=$(read_secret logistics/flux/github-app-client-id)
+          read_secret logistics/flux/github-app-private-key >"$tmp/private-key"
+
+          flux create secret githubapp flux-git-auth -n flux-system \
+            --app-client-id="$client_id" \
+            --app-installation-owner=LogisticsPet \
+            --app-private-key="$tmp/private-key" \
+            --export | kubectl apply --server-side --force-conflicts -f -
+
+      # The root of the GitOps tree. platform-gitops declares objects with the same names and spec, so
+      # Flux manages them from there once it has pulled it. Never prune: that would delete every tier.
+      # Both commands wait until the object is ready.
+      - name: Point Flux at platform-gitops
+        run: |
+          flux create source git flux-system -n flux-system \
+            --url=https://github.com/LogisticsPet/platform-gitops \
+            --branch=main \
+            --provider=github \
+            --secret-ref=flux-git-auth \
+            --interval=1m
+          flux create kustomization flux-system -n flux-system \
+            --source=GitRepository/flux-system \
+            --path="./platforms/$STAGE/flux" \
+            --prune=false \
+            --interval=5m \
+            --retry-interval=1m \
+            --timeout=10m
+
+      # The root creates the tiers, and a tier can create further Kustomizations. kubectl only waits
+      # for the ones that exist when it starts, hence the second pass.
+      - name: Wait for all tiers
+        run: |
+          for _ in 1 2; do
+            kubectl wait kustomizations.kustomize.toolkit.fluxcd.io --all \
+              -n flux-system --for=condition=Ready --timeout=30m
+          done
+
+      - name: Status report
+        if: always() && steps.kubeconfig.outcome == 'success'
+        run: |
+          kubectl get gitrepositories.source.toolkit.fluxcd.io,kustomizations.kustomize.toolkit.fluxcd.io -n flux-system || true
+          kubectl get helmreleases.helm.toolkit.fluxcd.io -A || true
+          kubectl get providers.pkg.crossplane.io || true
+          kubectl get externalsecrets.external-secrets.io -A || true
+          kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded || true
