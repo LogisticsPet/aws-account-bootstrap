@@ -160,7 +160,7 @@ To use these templates, follow these steps:
 
 ## Core platform
 
-`core.yaml` creates only what Flux and Crossplane cannot create for themselves: the network, the
+`stacks/core.yaml` creates only what Flux and Crossplane cannot create for themselves: the network, the
 EKS Auto Mode cluster (version pinned, standard support) and the identities needed to start.
 Everything else is declared in `platform-gitops`. The DNS zone of `core` is
 `platform.<ROOT_DOMAIN>`. Run it from GitHub Actions, on `main`:
@@ -197,7 +197,7 @@ failed leftover check lists what to remove by hand.
 
 ### Cluster access
 
-The role that created the stack and the IAM user named in `core.yaml` are cluster admins.
+The role that created the stack and the IAM user named in `stacks/core.yaml` are cluster admins.
 
 ```bash
 aws eks update-kubeconfig --name core-eks --region eu-central-1
@@ -212,7 +212,7 @@ entries; no value is kept in this repository.
 
 1. Add the `secretsmanager` statements above to the Git Sync role (`iam/cf-git-sync-role-policy.json`),
    if it was created without them.
-2. Merge to `main` and wait for CI to commit `generated/secrets.yaml`.
+2. Merge to `main`.
 3. Create a CloudFormation stack with Git Sync, **in the region of the platforms**, using the stack
    deployment file `stacks/secrets.yaml`.
 

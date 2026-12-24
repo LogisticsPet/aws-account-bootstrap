@@ -6,12 +6,13 @@ For this repository these notes override the parent `LogisticsPet/CLAUDE.md`.
 Plan: `../../documentation/docs/infrastructure/adr-implementation-plan.md`. Phases 1 and 2 are implemented; nothing has run live.
 
 ## Layout
-- `core.yaml` seed stack of `core` (network, EKS Auto Mode, bootstrap IAM, console access); deployed by **Core create**
+- `stacks/core.yaml` seed stack of `core` (network, EKS Auto Mode, bootstrap IAM, console access); deployed by **Core create**
 - `.github/workflows/core-create.yml`, `core-destroy.yml` **Core create** / **Core destroy**; each stage is a step, with no script files
 - Non-sensitive settings of `core` (region, root domain, ACME server) are in the workflows' `env`; region and domain are in both
-- `templates/` sources; `generated/` is built by CI with `rain package`, do not edit by hand
-- `stacks/` CloudFormation Git sync deployment files: a merge to `main` deploys
-- `iam/*.json` deploy role policies, included into `templates/github-oidc.yaml`; `transformation/transform.py` wraps `${...}` in `Fn::Sub` in CI
+- `templates/` are deployed as written; there is no render step
+- `stacks/` the other files here are Git sync deployment files: a merge to `main` deploys them; `core.yaml` is not synced
+- Deploy role policies are inline in `templates/github-oidc.yaml`, limited to what `stacks/core.yaml` and the workflows need
+- `iam/cf-git-sync-role-policy.json` policy of the Git sync role, applied by hand
 
 ## Rules
 - No secret values in templates, workflows, output or files. Never add `SecretString` to an entry, never change `GenerateSecretString`. Secrets are `Retain`.
