@@ -1,3 +1,6 @@
+# Destroys the core platform. Everything created outside the CloudFormation stack
+# (load balancers, volumes, Crossplane resources) is removed first. Stops rather than deleting
+# the stack if something is left, and checks for leftovers afterwards. Safe to run again.
 name: Core destroy
 
 on:
@@ -11,17 +14,25 @@ permissions:
 concurrency:
   group: core
 
+# Settings of core. This repository is public: nothing sensitive or personal belongs here.
+# Both are in core-create.yml too; change both together.
+env:
+  AWS_REGION: eu-central-1
+  ROOT_DOMAIN: logisticsonline.nl
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
 jobs:
   destroy:
     runs-on: ubuntu-latest
     # The role session lasts one hour.
     timeout-minutes: 60
+    env:
+      STAGE: core
+      CLUSTER: core-eks
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Load settings
-        run: grep -E '^[A-Z_]+=' config.env >> "$GITHUB_ENV"
-
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
@@ -29,5 +40,246 @@ jobs:
           # The logs of this repository are public.
           mask-aws-account-id: true
 
-      - name: Destroy core platform
-        run: bash scripts/destroy.sh
+      - name: Check what exists
+        id: state
+        run: |
+          if ! err=$(aws cloudformation describe-stacks --stack-name "$STAGE" 2>&1 >/dev/null); then
+            if [[ $err == *"does not exist"* ]]; then
+              echo "Stack $STAGE does not exist, nothing to destroy"
+              exit 0
+            fi
+            echo "$err" >&2
+            exit 1
+          fi
+          if err=$(aws eks describe-cluster --name "$CLUSTER" 2>&1 >/dev/null); then
+            echo "cluster=true" >> "$GITHUB_OUTPUT"
+          elif [[ $err != *ResourceNotFoundException* ]]; then
+            echo "$err" >&2
+            exit 1
+          fi
+
+      # Platforms are whole child platforms. Deleting managed resources below would
+      # destroy their networks and clusters, so they have to be deleted first.
+      - name: Refuse while platforms exist
+        if: steps.state.outputs.cluster == 'true'
+        run: |
+          aws eks update-kubeconfig --name "$CLUSTER"
+          kubectl get namespaces >/dev/null # fail here if the API server is unreachable
+
+          crd=$(kubectl get crd platforms.platform.logisticsonline.nl --ignore-not-found -o name)
+          [[ -n $crd ]] || exit 0
+          platforms=$(kubectl get platforms.platform.logisticsonline.nl --all-namespaces \
+            -o jsonpath='{range .items[*]}  {.metadata.namespace}/{.metadata.name}{"\n"}{end}')
+          [[ -n $platforms ]] || exit 0
+
+          cat >&2 <<EOM
+          Refusing to destroy $CLUSTER: it is the control plane of these platforms:
+          $platforms
+          Destroying it would delete their cloud resources. Nothing has been changed.
+          For each platform, remove its file from fleet/ in platform-gitops, merge, then run:
+            kubectl annotate platform <name> -n <namespace> platform.logisticsonline.nl/allow-delete=true
+            kubectl delete platform <name> -n <namespace> --cascade=foreground
+          Run this workflow again when "kubectl get platforms -A" shows none.
+          EOM
+          exit 1
+
+      - name: Suspend Flux so nothing is re-created
+        if: steps.state.outputs.cluster == 'true'
+        run: |
+          crd=$(kubectl get crd kustomizations.kustomize.toolkit.fluxcd.io --ignore-not-found -o name)
+          [[ -n $crd ]] || exit 0
+          # The root first, then twice over the rest: a Kustomization that is still running can
+          # resume the ones it manages.
+          {
+            kubectl get kustomizations.kustomize.toolkit.fluxcd.io flux-system -n flux-system --ignore-not-found -o name
+            for _ in 1 2; do
+              kubectl get kustomizations.kustomize.toolkit.fluxcd.io -n flux-system -o name
+            done
+          } | while read -r name; do
+            kubectl patch "$name" -n flux-system --type=merge -p '{"spec":{"suspend":true}}'
+          done
+
+      # The Prometheus operator adds finalizers that only it can remove. Uninstalling its Helm release
+      # removes it first and then waits on those resources forever, so delete them while it still runs.
+      - name: Delete Prometheus operator resources
+        if: steps.state.outputs.cluster == 'true'
+        run: |
+          for kind in prometheuses prometheusagents alertmanagers thanosrulers; do
+            crd=$(kubectl get crd "$kind.monitoring.coreos.com" --ignore-not-found -o name)
+            [[ -n $crd ]] || continue
+            kubectl delete "$kind.monitoring.coreos.com" --all --all-namespaces --timeout=5m
+          done
+
+      # External Secrets stays too: managed resources may need the Secrets it owns to be
+      # deleted, and uninstalling it removes its CRDs and with them those Secrets.
+      - name: Uninstall Helm releases (Crossplane stays until its resources are gone)
+        if: steps.state.outputs.cluster == 'true'
+        run: |
+          crd=$(kubectl get crd helmreleases.helm.toolkit.fluxcd.io --ignore-not-found -o name)
+          [[ -n $crd ]] || exit 0
+          kubectl get helmreleases.helm.toolkit.fluxcd.io -A -o json |
+            jq -r '.items[] | select(.metadata.name != "crossplane" and .metadata.name != "external-secrets") | "\(.metadata.namespace) \(.metadata.name)"' |
+            while read -r namespace name; do
+              kubectl delete helmreleases.helm.toolkit.fluxcd.io "$name" -n "$namespace" --timeout=10m
+            done
+
+      - name: Remove workloads, load balancers and volumes
+        if: steps.state.outputs.cluster == 'true'
+        run: |
+          # Retries until the command succeeds and prints nothing (or 0).
+          wait_until_empty() {
+            local out
+            for _ in {1..60}; do
+              out=$("$@") && [[ -z $out || $out == 0 ]] && return 0
+              sleep 10
+            done
+            echo "Timed out waiting for: $*" >&2
+            return 1
+          }
+
+          for namespace in $(kubectl get namespaces -o json |
+            jq -r '.items[].metadata.name | select(test("^(kube-.*|flux-system|crossplane-system|external-secrets)$") | not)'); do
+            kubectl delete deployments,statefulsets,ingresses,persistentvolumeclaims --all -n "$namespace" --timeout=10m
+          done
+          kubectl get services -A -o json |
+            jq -r '.items[] | select(.spec.type == "LoadBalancer") | "\(.metadata.namespace) \(.metadata.name)"' |
+            while read -r namespace name; do
+              kubectl delete service "$name" -n "$namespace" --timeout=10m
+            done
+          wait_until_empty kubectl get persistentvolumes -o name
+
+          vpc=$(aws eks describe-cluster --name "$CLUSTER" --query cluster.resourcesVpcConfig.vpcId --output text)
+          wait_until_empty aws elbv2 describe-load-balancers \
+            --query "length(LoadBalancers[?VpcId=='$vpc'])" --output text
+
+      # A composite resource re-creates what it composes, so it goes before the managed resources.
+      # Only the top level ones: deleting them in the foreground removes what they compose, in order.
+      - name: Delete Crossplane composite resources
+        if: steps.state.outputs.cluster == 'true'
+        run: |
+          types=$(kubectl api-resources --categories=composite -o name)
+          for type in $types; do
+            found=$(kubectl get "$type" --all-namespaces -o json |
+              jq -r '.items[] | select(.metadata.ownerReferences == null) | "\(.metadata.namespace // "-") \(.metadata.name)"')
+            [[ -n $found ]] || continue
+            while read -r namespace name; do
+              # platform-apis refuses to delete its resources without this annotation.
+              kubectl annotate "$type" "$name" -n "$namespace" --overwrite platform.logisticsonline.nl/allow-delete=true
+              kubectl delete "$type" "$name" -n "$namespace" --cascade=foreground --timeout=15m
+            done <<<"$found"
+          done
+
+      - name: Delete Crossplane managed resources
+        if: steps.state.outputs.cluster == 'true'
+        run: |
+          # Retries until the command succeeds and prints nothing.
+          wait_until_empty() {
+            local out
+            for _ in {1..60}; do
+              out=$("$@") && [[ -z $out ]] && return 0
+              sleep 10
+            done
+            echo "Timed out waiting for: $*" >&2
+            return 1
+          }
+
+          types=$(kubectl api-resources --categories=managed -o name)
+          [[ -n $types ]] || exit 0
+          kubectl delete managed --all --all-namespaces --timeout=15m
+          wait_until_empty kubectl get managed --all-namespaces -o name
+
+      - name: Remove nodes
+        if: steps.state.outputs.cluster == 'true'
+        run: |
+          kubectl delete nodepools.karpenter.sh --all --timeout=10m ||
+            echo "Node pools not fully removed, continuing"
+
+      - name: Delete seed stack
+        uses: aws-actions/aws-cloudformation-github-deploy@1d685da2b68ca2573123a1dbdf23755b7d6fc9a4 # v2.5.0
+        with:
+          mode: delete
+          name: ${{ env.STAGE }}
+
+      # Read only. Reports what costs money or would get in the way of the next create.
+      # ECR repositories are kept on purpose.
+      - name: Check for leftovers
+        run: |
+          # core is the management control plane, hence the subdomain.
+          domain=platform.$ROOT_DOMAIN
+
+          left=0
+          leftover() { # <what> <ids>
+            [[ -n $2 && $2 != None ]] || return 0
+            echo "LEFTOVER $1: $2" >&2
+            left=1
+          }
+          # Anything but "not found" counts, so a missing permission cannot pass as clean. The AWS
+          # error text is not printed: it can hold ARNs, and the logs are public.
+          check_absent() { # <what> <name> <command...>
+            local what=$1 name=$2 err
+            shift 2
+            if err=$("$@" 2>&1 >/dev/null); then
+              leftover "$what" "$name"
+            elif [[ $err != *NoSuchEntity* && $err != *"(404)"* ]]; then
+              leftover "unchecked $what" "$name"
+            fi
+          }
+
+          arns=$(aws elbv2 describe-load-balancers --query 'LoadBalancers[].LoadBalancerArn' --output text)
+          for arn in $arns; do
+            [[ $arn != None ]] || continue
+            found=$(aws elbv2 describe-tags --resource-arns "$arn" --output text \
+              --query "TagDescriptions[?Tags[?Key=='eks:eks-cluster-name' && Value=='$CLUSTER']].ResourceArn")
+            leftover "load balancer" "$found"
+          done
+
+          # Auto Mode instances and their volumes are hidden without --include-managed-resources.
+          found=$(aws ec2 describe-instances --include-managed-resources --query 'Reservations[].Instances[].InstanceId' --output text \
+            --filters "Name=tag:eks:eks-cluster-name,Values=$CLUSTER" \
+            Name=instance-state-name,Values=pending,running,stopping,stopped)
+          leftover "instance" "$found"
+
+          found=$(aws ec2 describe-volumes --include-managed-resources --query 'Volumes[].VolumeId' --output text \
+            --filters "Name=tag:eks:eks-cluster-name,Values=$CLUSTER")
+          leftover "volume" "$found"
+
+          found=$(aws ec2 describe-nat-gateways --query 'NatGateways[].NatGatewayId' --output text \
+            --filter "Name=tag:Name,Values=$STAGE-nat" Name=state,Values=pending,available)
+          leftover "NAT gateway" "$found"
+
+          found=$(aws ec2 describe-addresses --query 'Addresses[].AllocationId' --output text \
+            --filters "Name=tag:Name,Values=$STAGE-nat")
+          leftover "elastic IP" "$found"
+
+          found=$(aws route53 list-hosted-zones-by-name --dns-name "$domain." \
+            --query "HostedZones[?Name=='$domain.'].Id" --output text)
+          leftover "Route53 zone" "$found"
+
+          # Ask the parent zone's own name server, so that no cache can answer.
+          parent=$(dig +short NS "$ROOT_DOMAIN" | head -n 1)
+          if [[ -z $parent ]]; then
+            leftover "unchecked delegation" "no name server found for $ROOT_DOMAIN"
+          else
+            found=$(dig +norecurse +noall +answer +authority NS "$domain" "@$parent")
+            found=$(awk '$4 == "NS" && $1 == name {print $5}' name="$domain." <<<"$found" | tr '\n' ' ')
+            leftover "NS delegation of $domain in Cloudflare" "$found"
+          fi
+
+          # Created by Crossplane from platform-gitops base/platform/*. Add new tools here: the deploy
+          # role can read these by name but cannot list them.
+          account=$(aws sts get-caller-identity --query Account --output text)
+          for name in cert-manager-irsa external-dns-irsa loki-irsa; do
+            check_absent "IAM role" "$STAGE-$name" aws iam get-role --role-name "$STAGE-$name"
+          done
+          for name in cert-manager-route53 external-dns loki-storage; do
+            check_absent "IAM policy" "$STAGE-$name" \
+              aws iam get-policy --policy-arn "arn:aws:iam::$account:policy/$STAGE-$name"
+          done
+          check_absent "S3 bucket" "$STAGE-loki-storage-<account>" \
+            aws s3api head-bucket --bucket "$STAGE-loki-storage-$account"
+
+          if ((left)); then
+            echo "Remove the leftovers listed above by hand" >&2
+            exit 1
+          fi
+          echo "No leftovers found"

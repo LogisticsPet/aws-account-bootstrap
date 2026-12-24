@@ -217,14 +217,14 @@ Everything else is declared in `platform-gitops`. The DNS zone of `core` is
 
 ### Before the first run
 
-1. The `github-oidc` and `secrets` stacks are up to date, the latter in the region set in
-   `config.env`.
+1. The `github-oidc` and `secrets` stacks are up to date, the latter in the region set by
+   `AWS_REGION` in the workflows.
 2. The values under [Secrets](#secrets) are filled in. **Core create** stops before creating
    anything if the GitHub App entries or the Cloudflare token are missing.
-3. The repository secret `AWS_ROLE_ARN` exists. The other settings are in `config.env`; the ACME email
+3. The repository secret `AWS_ROLE_ARN` exists. The other settings are in the `env` block of the two workflows; the ACME email
    is in `platform-gitops`, `platforms/core/flux/platform-settings.yaml`.
 
-`config.env` points at the Let's Encrypt staging server. The production server allows 5 identical
+`ACME_SERVER` in `core-create.yml` points at the Let's Encrypt staging server. The production server allows 5 identical
 certificates a week.
 
 ### What create does
@@ -237,7 +237,7 @@ status report, also when it fails. External Secrets Operator later takes the Sec
 ### What destroy does
 
 Refuses while any `Platform` exists, because that would delete the platform's cloud resources; the
-script prints the commands to delete them. Then it suspends Flux, deletes the Prometheus operator's
+workflow prints the commands to delete them. Then it suspends Flux, deletes the Prometheus operator's
 resources, removes workloads, load balancers and volumes, deletes the Crossplane composite and managed resources (DNS zone and delegation
 included), deletes the stack and checks for leftovers. ECR repositories are kept.
 

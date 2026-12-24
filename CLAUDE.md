@@ -6,21 +6,21 @@ For this repository these notes override the parent `LogisticsPet/CLAUDE.md`.
 Plan: `../../documentation/docs/infrastructure/adr-implementation-plan.md`. Phases 1 and 2 are implemented; nothing has run live.
 
 ## Layout
-- `core.yaml` seed stack of `core` (network, EKS Auto Mode, bootstrap IAM, console access); deployed by `scripts/create.sh`
-- `scripts/create.sh`, `scripts/destroy.sh` run by the **Core create** / **Core destroy** workflows
-- `config.env` non-sensitive settings of `core` (region, root domain, ACME server)
+- `core.yaml` seed stack of `core` (network, EKS Auto Mode, bootstrap IAM, console access); deployed by **Core create**
+- `.github/workflows/core-create.yml`, `core-destroy.yml` **Core create** / **Core destroy**; each stage is a step, with no script files
+- Non-sensitive settings of `core` (region, root domain, ACME server) are in the workflows' `env`; region and domain are in both
 - `templates/` sources; `generated/` is built by CI with `rain package`, do not edit by hand
 - `stacks/` CloudFormation Git sync deployment files: a merge to `main` deploys
 - `iam/*.json` deploy role policies, included into `templates/github-oidc.yaml`; `transformation/transform.py` wraps `${...}` in `Fn::Sub` in CI
 
 ## Rules
-- No secret values in templates, scripts, output or files. Never add `SecretString` to an entry, never change `GenerateSecretString`. Secrets are `Retain`.
+- No secret values in templates, workflows, output or files. Never add `SecretString` to an entry, never change `GenerateSecretString`. Secrets are `Retain`.
 - The user enters secret values in the AWS console.
 - Seed only what Flux and Crossplane cannot create. Crossplane never manages a stack resource.
 - `logistics/platforms/*` is not readable by `core`.
 - No account IDs or secrets in the repository or in Actions logs.
-- `platform-gitops` declares `GitRepository` and `Kustomization` `flux-system` with the same spec as `create.sh`; change both together. So are the `platform-vars` names its manifests use.
-- Do not run `scripts/create.sh`, `scripts/destroy.sh` or `aws cloudformation deploy` unless asked.
+- `platform-gitops` declares `GitRepository` and `Kustomization` `flux-system` with the same spec as `core-create.yml`; change both together. So are the `platform-vars` names its manifests use.
+- Do not run **Core create**, **Core destroy** or `aws cloudformation deploy` unless asked.
 
 ## Check
 `/validate-bootstrap`; review with the `core-cfn-reviewer` agent.

@@ -6,6 +6,7 @@
       "Action": [
         "cloudformation:*ChangeSet",
         "cloudformation:DescribeStack*",
+        "cloudformation:DescribeEvents",
         "cloudformation:CreateStack",
         "cloudformation:UpdateStack",
         "cloudformation:DeleteStack",
@@ -67,6 +68,11 @@
       "Effect": "Allow",
       "Action": "iam:CreateServiceLinkedRole",
       "Resource": "arn:aws:iam::${AWS::AccountId}:role/aws-service-role/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::core-loki-storage-${AWS::AccountId}"
     }
   ]
 }
