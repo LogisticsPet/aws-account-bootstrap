@@ -108,7 +108,7 @@ jobs:
         uses: aws-actions/aws-cloudformation-github-deploy@1d685da2b68ca2573123a1dbdf23755b7d6fc9a4 # v2.5.0
         with:
           name: ${{ env.STAGE }}
-          template: stacks/core.yaml
+          template: aws/stacks/core.yaml
           parameter-overrides: |
             Stage: ${{ env.STAGE }}
             AdminUserName: '${{ steps.admin.outputs.name }}'

@@ -1,6 +1,7 @@
-# Cloud Formation stacks for account bootstrapping <!-- {docsify-ignore} -->
+# Cloud bootstrap <!-- {docsify-ignore} -->
 
-This repository bootstraps the AWS account and seeds the [`core` platform](#core-platform).
+This repository holds what is run once in each cloud before any platform can exist there. So far that is AWS,
+under `aws/`: CloudFormation stacks that bootstrap the account and seed the [`core` platform](#core-platform).
 
 In order to enable GitHub Actions to create resources in AWS, it's essential to set up AWS Authentication. The preferred method involves configuring an OIDC provider, which leverages OIDC to acquire the short-lived credentials necessary for performing actions.
 
@@ -10,8 +11,8 @@ To establish the OIDC provider, IAM Role, and IAM Policy, CloudFormation stacks 
 
 The following CloudFormation templates are available:
 
-1. `templates/github-oidc.yaml`: This template sets up an OIDC provider, IAM Role and IAM Policy with Required policy set of permissions for GitHub authentication.
-2. `templates/secrets.yaml`: This template sets up the [Secrets Manager entries](#secrets) that the platforms read through External Secrets Operator.
+1. `aws/templates/github-oidc.yaml`: This template sets up an OIDC provider, IAM Role and IAM Policy with Required policy set of permissions for GitHub authentication.
+2. `aws/templates/secrets.yaml`: This template sets up the [Secrets Manager entries](#secrets) that the platforms read through External Secrets Operator.
 
 ## Usage
 
@@ -160,7 +161,7 @@ To use these templates, follow these steps:
 
 ## Core platform
 
-`stacks/core.yaml` creates only what Flux and Crossplane cannot create for themselves: the network, the
+`aws/stacks/core.yaml` creates only what Flux and Crossplane cannot create for themselves: the network, the
 EKS Auto Mode cluster (version pinned, standard support) and the identities needed to start.
 Everything else is declared in `platform-gitops`. The DNS zone of `core` is
 `platform.<ROOT_DOMAIN>`. Run it from GitHub Actions, on `main`:
@@ -197,7 +198,7 @@ failed leftover check lists what to remove by hand.
 
 ### Cluster access
 
-The role that created the stack and the IAM user named in `stacks/core.yaml` are cluster admins.
+The role that created the stack and the IAM user named in `aws/stacks/core.yaml` are cluster admins.
 
 ```bash
 aws eks update-kubeconfig --name core-eks --region eu-central-1
@@ -210,11 +211,11 @@ entries; no value is kept in this repository.
 
 ### Deploy the stack
 
-1. Add the `secretsmanager` statements above to the Git Sync role (`iam/cf-git-sync-role-policy.json`),
+1. Add the `secretsmanager` statements above to the Git Sync role (`aws/iam/cf-git-sync-role-policy.json`),
    if it was created without them.
 2. Merge to `main`.
 3. Create a CloudFormation stack with Git Sync, **in the region of the platforms**, using the stack
-   deployment file `stacks/secrets.yaml`.
+   deployment file `aws/stacks/secrets.yaml`.
 
 Then fill in the values in the AWS console: **Secrets Manager** > the secret > **Retrieve secret
 value** > **Set secret value** (or **Edit**). Use the **Plaintext** tab, not Key/value, and paste

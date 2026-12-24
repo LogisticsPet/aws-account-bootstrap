@@ -21,7 +21,7 @@ jobs:
         uses: scottbrenner/cfn-lint-action@be676baed6db1a0d44f2f3ea59554623dc5b4109 # v2
 
       - name: Run Linter.
-        run: cfn-lint stacks/core.yaml templates/*.yaml
+        run: cfn-lint aws/stacks/core.yaml aws/templates/*.yaml
 
       - name: Check workflows and their shell steps
         uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667

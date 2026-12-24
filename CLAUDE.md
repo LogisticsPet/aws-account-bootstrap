@@ -1,18 +1,19 @@
-# core-bootstrap
+# cloud-bootstrap
 
-CloudFormation for the AWS account, and the seed of the `core` cluster (ADR-0002). This repository is public.
+What is run once in each cloud before any platform can exist there. AWS only so far, under `aws/`:
+CloudFormation for the account, and the seed of the `core` cluster (ADR-0002). This repository is public.
 For this repository these notes override the parent `LogisticsPet/CLAUDE.md`.
 
 Plan: `../../documentation/docs/infrastructure/adr-implementation-plan.md`. Phases 1 and 2 are implemented; nothing has run live.
 
 ## Layout
-- `stacks/core.yaml` seed stack of `core` (network, EKS Auto Mode, bootstrap IAM, console access); deployed by **Core create**
+- `aws/stacks/core.yaml` seed stack of `core` (network, EKS Auto Mode, bootstrap IAM, console access); deployed by **Core create**
 - `.github/workflows/core-create.yml`, `core-destroy.yml` **Core create** / **Core destroy**; each stage is a step, with no script files
 - Non-sensitive settings of `core` (region, root domain, ACME server) are in the workflows' `env`; region and domain are in both
-- `templates/` are deployed as written; there is no render step
-- `stacks/` the other files here are Git sync deployment files: a merge to `main` deploys them; `core.yaml` is not synced
-- Deploy role policies are inline in `templates/github-oidc.yaml`, limited to what `stacks/core.yaml` and the workflows need
-- `iam/cf-git-sync-role-policy.json` policy of the Git sync role, applied by hand
+- `aws/templates/` are deployed as written; there is no render step
+- `aws/stacks/` the other files here are Git sync deployment files: a merge to `main` deploys them; `core.yaml` is not synced
+- Deploy role policies are inline in `aws/templates/github-oidc.yaml`, limited to what `aws/stacks/core.yaml` and the workflows need
+- `aws/iam/cf-git-sync-role-policy.json` policy of the Git sync role, applied by hand
 
 ## Rules
 - No secret values in templates, workflows, output or files. Never add `SecretString` to an entry, never change `GenerateSecretString`. Secrets are `Retain`.

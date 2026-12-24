@@ -9,7 +9,7 @@ Parameters:
     Description: Name of Role to be created for GitHub Actions auth
     Default: GitHubActionsOIDCProviderRole
 Resources:
-  # Permissions of the deploy role: what CloudFormation needs for stacks/core.yaml, and what the Core
+  # Permissions of the deploy role: what CloudFormation needs for aws/stacks/core.yaml, and what the Core
   # create and Core destroy workflows call. A new resource type or CLI call needs its action here.
   SecretsPolicy:
     Type: "AWS::IAM::Policy"
@@ -236,8 +236,8 @@ Resources:
               StringEquals:
                 "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
                 # GitHub's immutable subject: the organisation and repository IDs follow the names. See
-                # gh api repos/LogisticsPet/core-bootstrap/actions/oidc/customization/sub
-                "token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubOrg}@191612271/core-bootstrap@771132252:ref:refs/heads/main"
+                # gh api repos/LogisticsPet/cloud-bootstrap/actions/oidc/customization/sub
+                "token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubOrg}@191612271/cloud-bootstrap@771132252:ref:refs/heads/main"
             Action: "sts:AssumeRoleWithWebIdentity"
             Effect: "Allow"
             Principal:
