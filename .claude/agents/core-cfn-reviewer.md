@@ -11,6 +11,6 @@ Check:
 - Data safety: `DeletionPolicy`/`UpdateReplacePolicy: Retain` on secrets; no property change that regenerates a secret or replaces a resource.
 - Workflow steps: bash with `-euo pipefail`, safe to re-run, no secret in argv, logs, `GITHUB_ENV`, step outputs or files left after the step; failures stop before stack deletion.
 - Destroy order: Platforms guard, Flux suspended, workloads, composite resources, managed resources, stack.
-- Git sync: `stacks/*.yaml` point at existing `generated/` files with all parameters.
+- Git sync: the `stacks/*.yaml` deployment files (all but `core.yaml`, a template) point at existing `templates/` files with all parameters.
 
 Report file:line, consequence, fix. Say what you could not verify offline.

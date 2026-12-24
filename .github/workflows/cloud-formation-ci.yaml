@@ -14,66 +14,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Create GitHub App token
-        id: app-token
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
-        with:
-          client-id: ${{ secrets.CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          permission-contents: write
-
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          ref: ${{ github.event.pull_request.head.ref }}
-          token: ${{ steps.app-token.outputs.token }} # app token, so the pushed commit triggers CI
-
-      - name: Setup Cloud Formation "Rain" util
-        run: |
-          gh release download --repo aws-cloudformation/rain --pattern "*_linux-amd64.zip" --output "rain.zip"
-          unzip -j "rain.zip" "*/rain"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Cloud Formation Linter with Latest Version
         uses: scottbrenner/cfn-lint-action@be676baed6db1a0d44f2f3ea59554623dc5b4109 # v2
 
-      - name: Setup python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: '3.15.3'
-
-      - name: Run templating
-        run: python3 ./transformation/transform.py -i ./iam -o ./templates
-
-      - name: Create output files
-        run: mkdir -p ./generated && touch ./generated/github-oidc.yaml
-
-      - name: Build Github Actions template
-        run: ./rain package templates/github-oidc.yaml | tee ./generated/github-oidc.yaml
-
-      - name: Build Secrets template
-        run: ./rain package templates/secrets.yaml | tee ./generated/secrets.yaml
-
-      - name: Upload GitHub Actions Template
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          path: generated/github-oidc.yaml
-          name: github-actions-template.yaml
-
       - name: Run Linter.
-        run: cfn-lint core.yaml generated/*.yaml
+        run: cfn-lint stacks/core.yaml templates/*.yaml
 
       - name: Check workflows and their shell steps
         uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
-
-      - name: Commit rendered changes
-        uses: EndBug/add-and-commit@cc9c08ba6c8df3b93a8f2db63e89b98368ae2ae8 # v11.1.1
-        with:
-          author_name: iam-ci-bot
-          author_email: iam-ci-bot@logisticsonline.uk
-          message: 'Push rendered templates'
-          add: 'generated/*'
-          commit: --signoff
-          tag_push: '--force'
