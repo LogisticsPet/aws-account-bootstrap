@@ -2,4 +2,3 @@ template-file-path: ./generated/github-oidc.yaml
 
 parameters:
   GitHubOrg: LogisticsPet
-  StateBucketName: logistics-tf-state

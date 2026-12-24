@@ -8,17 +8,7 @@ Parameters:
     Type: String
     Description: Name of Role to be created for GitHub Actions auth
     Default: GitHubActionsOIDCProviderRole
-  StateBucketName:
-    Type: String
-    Description: Name of S3 bucket for terraform state.
 Resources:
-  StatePolicy:
-    Type: "AWS::IAM::Policy"
-    Properties:
-      PolicyName: StatePolicy
-      Roles:
-        - !Ref GitHubActionsOIDCProviderRole
-      PolicyDocument: !Rain::Include state-operations-policy.json
   SecretsPolicy:
     Type: "AWS::IAM::Policy"
     Properties:
