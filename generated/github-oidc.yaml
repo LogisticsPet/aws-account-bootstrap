@@ -401,6 +401,7 @@ Resources:
             Action:
               - cloudformation:*ChangeSet
               - cloudformation:DescribeStack*
+              - cloudformation:DescribeEvents
               - cloudformation:CreateStack
               - cloudformation:UpdateStack
               - cloudformation:DeleteStack
@@ -447,6 +448,9 @@ Resources:
           - Effect: Allow
             Action: iam:CreateServiceLinkedRole
             Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/aws-service-role/*
+          - Effect: Allow
+            Action: s3:ListBucket
+            Resource: !Sub arn:aws:s3:::core-loki-storage-${AWS::AccountId}
 
   GitHubActionsOIDCProviderRole:
     Type: AWS::IAM::Role
