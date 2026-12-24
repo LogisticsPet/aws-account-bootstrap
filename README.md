@@ -10,9 +10,8 @@ To establish the OIDC provider, IAM Role, and IAM Policy, CloudFormation stacks 
 
 The following CloudFormation templates are available:
 
-1. `templates/terraform-state.yaml`: This template sets up a S3 Bucket and DynamoDB table for terraform state storing and locking.
-2. `templates/github-oidc.yaml`: This template sets up an OIDC provider, IAM Role and IAM Policy with Required policy set of permissions for GitHub authentication.
-3. `templates/secrets.yaml`: This template sets up the [Secrets Manager entries](#secrets) that the platforms read through External Secrets Operator.
+1. `templates/github-oidc.yaml`: This template sets up an OIDC provider, IAM Role and IAM Policy with Required policy set of permissions for GitHub authentication.
+2. `templates/secrets.yaml`: This template sets up the [Secrets Manager entries](#secrets) that the platforms read through External Secrets Operator.
 
 ## Usage
 
@@ -111,21 +110,6 @@ To use these templates, follow these steps:
     },
     {
       "Action": [
-        "dynamodb:CreateTable",
-        "dynamodb:DescribeTable",
-        "dynamodb:DescribeContinuousBackups",
-        "dynamodb:DescribeTimeToLive",
-        "dynamodb:ListTagsOfResource",
-        "dynamodb:DeleteTable",
-        "dynamodb:TagResource",
-        "dynamodb:UpdateContinuousBackups",
-        "dynamodb:UpdateTimeToLive"
-      ],
-      "Resource": "arn:aws:dynamodb:*:<account-id>:table/*",
-      "Effect": "Allow"
-    },
-    {
-      "Action": [
         "kms:ListAliases",
         "kms:TagResource",
         "kms:CreateKey",
@@ -139,39 +123,6 @@ To use these templates, follow these steps:
         "kms:DeleteAlias"
       ],
       "Resource": "*",
-      "Effect": "Allow"
-    },
-    {
-      "Action": [
-        "s3:CreateBucket",
-        "s3:PutBucketPolicy",
-        "s3:ListBucket",
-        "s3:GetBucketPolicy",
-        "s3:GetBucketAcl",
-        "s3:GetBucketCors",
-        "s3:GetBucketWebsite",
-        "s3:GetBucketVersioning",
-        "s3:GetAccelerateConfiguration",
-        "s3:GetBucketRequestPayment",
-        "s3:GetBucketLogging",
-        "s3:GetLifecycleConfiguration",
-        "s3:GetReplicationConfiguration",
-        "s3:GetEncryptionConfiguration",
-        "s3:GetBucketObjectLockConfiguration",
-        "s3:GetBucketTagging",
-        "s3:GetBucketPublicAccessBlock",
-        "s3:PutEncryptionConfiguration",
-        "s3:PutBucketVersioning",
-        "s3:DeleteBucketPolicy",
-        "s3:PutLifecycleConfiguration",
-        "s3:PutBucketPublicAccessBlock",
-        "s3:DeleteBucket",
-        "s3:PutBucketTagging",
-        "s3:PutBucketAcl",
-        "s3:PutBucketOwnershipControls",
-        "s3:GetBucketOwnershipControls"
-      ],
-      "Resource": "arn:aws:s3:::*",
       "Effect": "Allow"
     },
     {

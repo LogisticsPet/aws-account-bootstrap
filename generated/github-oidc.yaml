@@ -16,34 +16,7 @@ Parameters:
     Type: String
     Default: GitHubActionsOIDCProviderRole
 
-  StateBucketName:
-    Description: Name of S3 bucket for terraform state.
-    Type: String
-
 Resources:
-  StatePolicy:
-    Type: AWS::IAM::Policy
-    Properties:
-      PolicyName: StatePolicy
-      Roles:
-        - !Ref GitHubActionsOIDCProviderRole
-      PolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Action:
-              - s3:GetObject
-              - s3:ListBucket
-              - s3:PutObject
-              - s3:GetBucketVersioning
-              - s3:GetEncryptionConfiguration
-              - s3:GetBucketPolicy
-              - s3:GetBucketPublicAccessBlock
-              - s3:PutBucketPolicy
-            Resource:
-              - !Sub arn:aws:s3:::${StateBucketName}
-              - !Sub arn:aws:s3:::${StateBucketName}/*
-            Effect: Allow
-
   SecretsPolicy:
     Type: AWS::IAM::Policy
     Properties:
