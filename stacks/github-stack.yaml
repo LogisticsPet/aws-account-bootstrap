@@ -1,4 +1,0 @@
-template-file-path: ./templates/github-oidc.yaml
-
-parameters:
-  GitHubOrg: LogisticsPet
