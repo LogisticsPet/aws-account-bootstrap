@@ -198,7 +198,6 @@ Resources:
             Action:
               - cloudformation:*ChangeSet
               - cloudformation:DescribeStack*
-              - cloudformation:DescribeEvents
               - cloudformation:CreateStack
               - cloudformation:UpdateStack
               - cloudformation:DeleteStack
@@ -208,6 +207,10 @@ Resources:
             Action:
               - cloudformation:GetTemplateSummary
               - cloudformation:ValidateTemplate
+            Resource: "*"
+          # The deploy action's event log. AWS refuses this call when it is limited to the stack ARN.
+          - Effect: Allow
+            Action: cloudformation:DescribeEvents
             Resource: "*"
           # Read only, for the leftover check of Core destroy.
           - Effect: Allow
