@@ -245,6 +245,305 @@ Resources:
             Effect: "Allow"
             Principal:
               Federated: !Ref GitHubOIDCProvider
+  # CloudFormation execution role of the stack idp (platform-portal, deploy/template.yaml). A new resource type
+  # or property there may need its action here. The stack must be named idp, in eu-central-1.
+  IdpCloudFormationRole:
+    Type: "AWS::IAM::Role"
+    Properties:
+      RoleName: idp-cloudformation
+      Description: "CloudFormation execution role of the stack idp."
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: "sts:AssumeRole"
+  IdpNetworkPolicy:
+    Type: "AWS::IAM::Policy"
+    Properties:
+      PolicyName: IdpNetworkPolicy
+      Roles:
+        - !Ref IdpCloudFormationRole
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: ec2:Describe*
+            Resource: "*"
+          - Effect: Allow
+            Action:
+              - ec2:CreateVpc
+              - ec2:ModifyVpcAttribute
+              - ec2:DeleteVpc
+            Resource: !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:vpc/*
+          - Effect: Allow
+            Action: ec2:CreateSubnet
+            Resource:
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:vpc/*
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:subnet/*
+          - Effect: Allow
+            Action:
+              - ec2:ModifySubnetAttribute
+              - ec2:DeleteSubnet
+            Resource: !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:subnet/*
+          - Effect: Allow
+            Action:
+              - ec2:CreateInternetGateway
+              - ec2:DeleteInternetGateway
+            Resource: !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:internet-gateway/*
+          - Effect: Allow
+            Action:
+              - ec2:AttachInternetGateway
+              - ec2:DetachInternetGateway
+            Resource:
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:internet-gateway/*
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:vpc/*
+          - Effect: Allow
+            Action: ec2:CreateRouteTable
+            Resource:
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:vpc/*
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:route-table/*
+          - Effect: Allow
+            Action:
+              - ec2:DeleteRouteTable
+              - ec2:CreateRoute
+              - ec2:ReplaceRoute
+              - ec2:DeleteRoute
+            Resource: !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:route-table/*
+          - Effect: Allow
+            Action:
+              - ec2:AssociateRouteTable
+              - ec2:DisassociateRouteTable
+              - ec2:ReplaceRouteTableAssociation
+            Resource:
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:route-table/*
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:subnet/*
+          - Effect: Allow
+            Action: ec2:CreateSecurityGroup
+            Resource:
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:vpc/*
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:security-group/*
+          - Effect: Allow
+            Action:
+              - ec2:DeleteSecurityGroup
+              - ec2:RevokeSecurityGroupEgress
+              - ec2:RevokeSecurityGroupIngress
+              - ec2:UpdateSecurityGroupRuleDescriptionsEgress
+              - ec2:UpdateSecurityGroupRuleDescriptionsIngress
+            Resource: !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:security-group/*
+          - Effect: Allow
+            Action:
+              - ec2:AuthorizeSecurityGroupEgress
+              - ec2:AuthorizeSecurityGroupIngress
+            Resource:
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:security-group/*
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:security-group-rule/*
+          - Effect: Allow
+            Action:
+              - ec2:CreateTags
+              - ec2:DeleteTags
+            Resource:
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:vpc/*
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:subnet/*
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:internet-gateway/*
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:route-table/*
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:security-group/*
+              - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:security-group-rule/*
+  IdpApiPolicy:
+    Type: "AWS::IAM::Policy"
+    Properties:
+      PolicyName: IdpApiPolicy
+      Roles:
+        - !Ref IdpCloudFormationRole
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          # Cloud Map. These name no existing resource, or cannot be limited to one.
+          - Effect: Allow
+            Action:
+              - servicediscovery:CreatePrivateDnsNamespace
+              - servicediscovery:ListServices
+              - servicediscovery:TagResource
+              - servicediscovery:UntagResource
+              - servicediscovery:ListTagsForResource
+            Resource: "*"
+          - Effect: Allow
+            Action:
+              - servicediscovery:GetNamespace
+              - servicediscovery:UpdatePrivateDnsNamespace
+              - servicediscovery:DeleteNamespace
+            Resource: !Sub arn:aws:servicediscovery:eu-central-1:${AWS::AccountId}:namespace/*
+          - Effect: Allow
+            Action:
+              - servicediscovery:CreateService
+              - servicediscovery:GetOperation
+            Resource:
+              - !Sub arn:aws:servicediscovery:eu-central-1:${AWS::AccountId}:namespace/*
+              - !Sub arn:aws:servicediscovery:eu-central-1:${AWS::AccountId}:service/*
+          - Effect: Allow
+            Action:
+              - servicediscovery:GetService
+              - servicediscovery:UpdateService
+              - servicediscovery:DeleteService
+              - servicediscovery:GetServiceAttributes
+              - servicediscovery:UpdateServiceAttributes
+              - servicediscovery:DeleteServiceAttributes
+            Resource: !Sub arn:aws:servicediscovery:eu-central-1:${AWS::AccountId}:service/*
+          # Cloud Map makes and deletes the namespace's private hosted zone with this role. No ChangeResourceRecordSets:
+          # it would allow writes to the zone of core.
+          - Effect: Allow
+            Action:
+              - route53:CreateHostedZone
+              - route53:ListHostedZonesByName
+            Resource: "*"
+          - Effect: Allow
+            Action:
+              - route53:GetHostedZone
+              - route53:DeleteHostedZone
+            Resource: arn:aws:route53:::hostedzone/*
+          - Effect: Allow
+            Action:
+              - apigateway:GET
+              - apigateway:POST
+              - apigateway:PUT
+              - apigateway:PATCH
+              - apigateway:DELETE
+            Resource:
+              - "arn:aws:apigateway:eu-central-1::/apis"
+              - "arn:aws:apigateway:eu-central-1::/apis/*"
+              - "arn:aws:apigateway:eu-central-1::/vpclinks"
+              - "arn:aws:apigateway:eu-central-1::/vpclinks/*"
+              - "arn:aws:apigateway:eu-central-1::/domainnames"
+              - "arn:aws:apigateway:eu-central-1::/domainnames/idp.logisticsonline.nl"
+              - "arn:aws:apigateway:eu-central-1::/domainnames/idp.logisticsonline.nl/*"
+              - "arn:aws:apigateway:eu-central-1::/tags/*"
+          - Effect: Allow
+            Action: acm:RequestCertificate
+            Resource: "*"
+            Condition:
+              ForAllValues:StringEquals:
+                "acm:DomainNames": idp.logisticsonline.nl
+              StringEquals:
+                "acm:ValidationMethod": DNS
+          - Effect: Allow
+            Action:
+              - acm:DescribeCertificate
+              - acm:DeleteCertificate
+              - acm:UpdateCertificateOptions
+              - acm:ListTagsForCertificate
+              - acm:AddTagsToCertificate
+              - acm:RemoveTagsFromCertificate
+            Resource: !Sub arn:aws:acm:eu-central-1:${AWS::AccountId}:certificate/*
+  IdpComputePolicy:
+    Type: "AWS::IAM::Policy"
+    Properties:
+      PolicyName: IdpComputePolicy
+      Roles:
+        - !Ref IdpCloudFormationRole
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - logs:CreateLogGroup
+              - logs:DeleteLogGroup
+              - logs:PutRetentionPolicy
+              - logs:DeleteRetentionPolicy
+              - logs:TagResource
+              - logs:UntagResource
+              - logs:ListTagsForResource
+              - logs:GetDataProtectionPolicy
+              - logs:DeleteDataProtectionPolicy
+            Resource:
+              - !Sub arn:aws:logs:eu-central-1:${AWS::AccountId}:log-group:/ecs/idp
+              - !Sub arn:aws:logs:eu-central-1:${AWS::AccountId}:log-group:/ecs/idp:*
+          - Effect: Allow
+            Action:
+              - logs:DescribeLogGroups
+              - logs:DescribeIndexPolicies
+              - logs:DescribeResourcePolicies
+            Resource: "*"
+          # Only the two roles of the stack. Never role/idp-*: that matches this role itself.
+          - Effect: Allow
+            Action:
+              - iam:CreateRole
+              - iam:GetRole
+              - iam:DeleteRole
+              - iam:UpdateRole
+              - iam:UpdateRoleDescription
+              - iam:UpdateAssumeRolePolicy
+              - iam:PutRolePolicy
+              - iam:GetRolePolicy
+              - iam:DeleteRolePolicy
+              - iam:ListRolePolicies
+              - iam:ListAttachedRolePolicies
+              - iam:TagRole
+              - iam:UntagRole
+              - iam:ListRoleTags
+            Resource:
+              - !Sub arn:aws:iam::${AWS::AccountId}:role/idp-ExecutionRole-*
+              - !Sub arn:aws:iam::${AWS::AccountId}:role/idp-actions
+          - Effect: Allow
+            Action: iam:PassRole
+            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/idp-ExecutionRole-*
+            Condition:
+              StringEquals:
+                "iam:PassedToService": ecs-tasks.amazonaws.com
+          - Effect: Allow
+            Action: iam:CreateServiceLinkedRole
+            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/aws-service-role/ecs.amazonaws.com/*
+            Condition:
+              StringEquals:
+                "iam:AWSServiceName": ecs.amazonaws.com
+          - Effect: Allow
+            Action: iam:CreateServiceLinkedRole
+            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/aws-service-role/ops.apigateway.amazonaws.com/*
+            Condition:
+              StringEquals:
+                "iam:AWSServiceName": ops.apigateway.amazonaws.com
+          - Effect: Allow
+            Action:
+              - ecs:CreateCluster
+              - ecs:DescribeClusters
+              - ecs:UpdateCluster
+              - ecs:UpdateClusterSettings
+              - ecs:PutClusterCapacityProviders
+              - ecs:DeleteCluster
+            Resource: !Sub arn:aws:ecs:eu-central-1:${AWS::AccountId}:cluster/idp
+          - Effect: Allow
+            Action: ecs:RegisterTaskDefinition
+            Resource: !Sub arn:aws:ecs:eu-central-1:${AWS::AccountId}:task-definition/idp:*
+          # These cannot be limited to a task definition.
+          - Effect: Allow
+            Action:
+              - ecs:DeregisterTaskDefinition
+              - ecs:DescribeTaskDefinition
+            Resource: "*"
+          - Effect: Allow
+            Action:
+              - ecs:CreateService
+              - ecs:UpdateService
+              - ecs:DeleteService
+              - ecs:DescribeServices
+              - ecs:ListServiceDeployments
+            Resource: !Sub arn:aws:ecs:eu-central-1:${AWS::AccountId}:service/idp/idp
+          - Effect: Allow
+            Action:
+              - ecs:DescribeServiceDeployments
+              - ecs:StopServiceDeployment
+            Resource:
+              - !Sub arn:aws:ecs:eu-central-1:${AWS::AccountId}:service/idp/idp
+              - !Sub arn:aws:ecs:eu-central-1:${AWS::AccountId}:service-deployment/idp/idp/*
+          - Effect: Allow
+            Action:
+              - ecs:TagResource
+              - ecs:UntagResource
+              - ecs:ListTagsForResource
+            Resource:
+              - !Sub arn:aws:ecs:eu-central-1:${AWS::AccountId}:cluster/idp
+              - !Sub arn:aws:ecs:eu-central-1:${AWS::AccountId}:service/idp/idp
+              - !Sub arn:aws:ecs:eu-central-1:${AWS::AccountId}:task-definition/idp:*
   GitHubOIDCProvider:
     Type: "AWS::IAM::OIDCProvider"
     Properties:
@@ -260,4 +559,7 @@ Outputs:
   GitHubActionsOIDCProviderRole:
     Description: ARN of GitHubActions IAM Role.
     Value: !GetAtt GitHubActionsOIDCProviderRole.Arn
+  IdpCloudFormationRole:
+    Description: ARN of the execution role of the stack idp.
+    Value: !GetAtt IdpCloudFormationRole.Arn
 

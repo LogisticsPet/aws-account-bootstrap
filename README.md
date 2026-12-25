@@ -12,6 +12,10 @@ To establish the OIDC provider, IAM Role, and IAM Policy, CloudFormation stacks 
 The following CloudFormation templates are available:
 
 1. `aws/templates/github-oidc.yaml`: This template sets up an OIDC provider, IAM Role and IAM Policy with Required policy set of permissions for GitHub authentication.
+   It also holds `idp-cloudformation`, the role CloudFormation uses for the stack `idp` of `platform-portal`
+   (`deploy/template.yaml`, `eu-central-1`). It is limited to that template: the stack name, the cluster and service
+   name `idp` and the domain `idp.logisticsonline.nl`. Whoever can change that template can give the two roles it
+   creates any permission.
 2. `aws/templates/secrets.yaml`: This template sets up the [Secrets Manager entries](#secrets) that the platforms read through External Secrets Operator.
 3. `aws/templates/ecr.yaml`: the [container registry](#container-registry) and the roles that push to it.
 
