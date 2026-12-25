@@ -352,6 +352,12 @@ Resources:
               - !Sub arn:aws:ec2:eu-central-1:${AWS::AccountId}:security-group-rule/*
   IdpApiPolicy:
     Type: "AWS::IAM::Policy"
+    # apigateway:TagResource and UntagResource are asked for by AWS but unknown to cfn-lint.
+    Metadata:
+      cfn-lint:
+        config:
+          ignore_checks:
+            - W3037
     Properties:
       PolicyName: IdpApiPolicy
       Roles:
@@ -409,6 +415,11 @@ Resources:
               - apigateway:PUT
               - apigateway:PATCH
               - apigateway:DELETE
+              # Asked for by the API Gateway handlers for tagged resources and the custom domain.
+              - apigateway:TagResource
+              - apigateway:UntagResource
+              - apigateway:AddCertificateToDomain
+              - apigateway:RemoveCertificateFromDomain
             Resource:
               - "arn:aws:apigateway:eu-central-1::/apis"
               - "arn:aws:apigateway:eu-central-1::/apis/*"
