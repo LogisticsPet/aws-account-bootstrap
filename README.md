@@ -251,7 +251,7 @@ only the value. Do not pass values on the command line or keep them in files.
 | `logistics/flux/github-app-private-key` | Private key of that app: the whole `.pem` file, including the `BEGIN` and `END` lines |
 | `logistics/core/admin-user-name` | Optional: the IAM user that gets `kubectl` and console access to `core` |
 | `logistics/cloudflare/api-token` | Cloudflare API token that can edit DNS in the root domain's zone |
-| `logistics/idp/github-oauth` | JSON with the keys `clientId`, `clientSecret` (GitHub OAuth app) and `token` (GitHub personal access token) |
+| `logistics/idp/github-oauth` | JSON with the keys `appId`, `clientId`, `clientSecret` and `privateKey` of the portal's GitHub App. The `secrets` stack exports its ARN as `logistics-idp-github-secret-arn` |
 
 The GitHub App has `Contents: Read-only` and is installed only on the `platform-gitops` and
 `platform-apis` repositories.
