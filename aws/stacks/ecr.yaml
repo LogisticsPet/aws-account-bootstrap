@@ -1,6 +1,3 @@
 template-file-path: aws/templates/ecr.yaml
-parameters:
-  GitHubOrg: LogisticsPet
-  # gh api repos/LogisticsPet/platform-portal -q .id
-  IdpRepositoryId: "1510517610"
+parameters: {}
 tags: {}
