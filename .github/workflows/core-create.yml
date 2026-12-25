@@ -140,7 +140,6 @@ jobs:
           kubectl create configmap platform-vars -n flux-system \
             --from-literal=ENV_PREFIX="$STAGE" \
             --from-literal=DOMAIN="platform.$ROOT_DOMAIN" \
-            --from-literal=IDP_SECRETS_ROLE_ARN="$(output IdpSecretsRoleArn)" \
             --from-literal=AWS_ACCOUNT_ID="$account" \
             --from-literal=AWS_REGION="$AWS_REGION" \
             --from-literal=CLUSTER_NAME="$CLUSTER" \
