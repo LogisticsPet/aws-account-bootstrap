@@ -37,6 +37,8 @@ Resources:
   IdpPushRole:
     Type: AWS::IAM::Role
     Properties:
+      # Fixed: image.yml in platform-portal holds this role's ARN.
+      RoleName: logistics-idp-push
       Description: Lets the main branch of the platform-portal repository push its image.
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
