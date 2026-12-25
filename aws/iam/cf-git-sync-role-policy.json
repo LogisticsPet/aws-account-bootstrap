@@ -12,15 +12,12 @@
         "cloudformation:ListChangeSets",
         "cloudformation:DescribeStacks"
       ],
-      "Resource": "arn:aws:cloudformation:*:<account-id>:stack/*/*"
-    },
-    {
-      "Sid": "VisualEditor0",
-      "Effect": "Allow",
-      "Action": [
-        "cloudformation:CreateChangeSet"
-      ],
-      "Resource": "arn:aws:cloudformation:*:aws:transform/Include"
+      "Resource": [
+        "arn:aws:cloudformation:*:<account-id>:stack/GitHubOIDC/*",
+        "arn:aws:cloudformation:*:<account-id>:stack/Secrets/*",
+        "arn:aws:cloudformation:*:<account-id>:stack/ecr/*",
+        "arn:aws:cloudformation:*:<account-id>:stack/idp/*"
+      ]
     },
     {
       "Effect": "Allow",
@@ -30,14 +27,42 @@
     {
       "Effect": "Allow",
       "Action": [
+        "events:PutRule",
+        "events:PutTargets"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "events:ManagedBy": "cloudformation.sync.codeconnections.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "events:DescribeRule",
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::<account-id>:role/CloudFormationGitSync",
+        "arn:aws:iam::<account-id>:role/idp-cloudformation"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "cloudformation.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
         "secretsmanager:CreateSecret",
         "secretsmanager:DescribeSecret",
         "secretsmanager:UpdateSecret",
-        "secretsmanager:PutSecretValue",
-        "secretsmanager:DeleteSecret",
         "secretsmanager:TagResource",
-        "secretsmanager:UntagResource",
-        "secretsmanager:GetResourcePolicy"
+        "secretsmanager:UntagResource"
       ],
       "Resource": [
         "arn:aws:secretsmanager:*:<account-id>:secret:logistics/flux/github-app-*",
@@ -48,72 +73,42 @@
     },
     {
       "Effect": "Allow",
-      "Action": "secretsmanager:GetRandomPassword",
-      "Resource": "*"
+      "Action": [
+        "iam:CreateRole",
+        "iam:GetRole",
+        "iam:DeleteRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:GetRolePolicy",
+        "iam:DeleteRolePolicy"
+      ],
+      "Resource": [
+        "arn:aws:iam::<account-id>:role/GitHubActionsOIDCProviderRole",
+        "arn:aws:iam::<account-id>:role/idp-cloudformation",
+        "arn:aws:iam::<account-id>:role/logistics-*-push"
+      ]
     },
     {
       "Effect": "Allow",
       "Action": [
-        "events:PutRule",
-        "events:PutTargets",
-        "Events:DescribeRule"
+        "iam:CreatePolicy",
+        "iam:GetPolicy",
+        "iam:GetPolicyVersion",
+        "iam:ListPolicyVersions",
+        "iam:CreatePolicyVersion",
+        "iam:DeletePolicyVersion",
+        "iam:DeletePolicy"
       ],
-      "Resource": "*"
+      "Resource": "arn:aws:iam::<account-id>:policy/logistics-workload-boundary"
     },
     {
       "Effect": "Allow",
       "Action": [
         "iam:CreateOpenIDConnectProvider",
         "iam:GetOpenIDConnectProvider",
-        "iam:DeleteOpenIDConnectProvider",
-        "iam:CreateRole",
-        "iam:GetRole",
-        "iam:DeleteRole",
-        "iam:CreatePolicy",
-        "iam:GetPolicy",
-        "iam:DeletePolicy",
-        "iam:DeleteRolePolicy",
-        "iam:PutRolePolicy",
-        "iam:GetRolePolicy"
+        "iam:DeleteOpenIDConnectProvider"
       ],
-      "Resource": "*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": "iam:UpdateAssumeRolePolicy",
-      "Resource": "arn:aws:iam::<account-id>:role/GitHubActionsOIDCProviderRole"
-    },
-    {
-      "Action": [
-        "kms:ListAliases",
-        "kms:TagResource",
-        "kms:CreateKey",
-        "kms:EnableKeyRotation",
-        "kms:DescribeKey",
-        "kms:GetKeyPolicy",
-        "kms:GetKeyRotationStatus",
-        "kms:ListResourceTags",
-        "kms:ScheduleKeyDeletion",
-        "kms:CreateAlias",
-        "kms:DeleteAlias"
-      ],
-      "Resource": "*",
-      "Effect": "Allow"
-    },
-    {
-      "Action": [
-        "iam:GetPolicy",
-        "iam:GetPolicyVersion",
-        "iam:ListPolicyVersions",
-        "iam:CreatePolicyVersion",
-        "iam:DeletePolicyVersion",
-        "iam:DeletePolicy",
-        "iam:CreatePolicy",
-        "iam:TagPolicy",
-        "iam:PassRole"
-      ],
-      "Resource": "arn:aws:iam::<account-id>:policy/*",
-      "Effect": "Allow"
+      "Resource": "arn:aws:iam::<account-id>:oidc-provider/token.actions.githubusercontent.com"
     },
     {
       "Effect": "Allow",
@@ -121,16 +116,13 @@
         "ecr:CreateRepository",
         "ecr:DescribeRepositories",
         "ecr:TagResource",
-        "ecr:GetRepositoryPolicy",
-        "ecr:SetRepositoryPolicy",
-        "ecr:DeleteRepositoryPolicy",
+        "ecr:UntagResource",
         "ecr:ListTagsForResource",
+        "ecr:GetRepositoryPolicy",
         "ecr:PutLifecyclePolicy",
         "ecr:GetLifecyclePolicy",
         "ecr:DeleteLifecyclePolicy",
-        "ecr:PutImageScanningConfiguration",
-        "ecr:PutImageTagMutability",
-        "ecr:UntagResource"
+        "ecr:PutImageScanningConfiguration"
       ],
       "Resource": "arn:aws:ecr:*:<account-id>:repository/logistics/*"
     }
