@@ -228,8 +228,6 @@ only the value. Do not pass values on the command line or keep them in files.
 | `logistics/core/admin-user-name` | Optional: the IAM user that gets `kubectl` and console access to `core` |
 | `logistics/cloudflare/api-token` | Cloudflare API token that can edit DNS in the root domain's zone |
 | `logistics/idp/github-oauth` | JSON with the keys `clientId`, `clientSecret` (GitHub OAuth app) and `token` (GitHub personal access token) |
-| `logistics/idp/rds-password` | Nothing: generated |
-| `logistics/idp/session-secret` | Nothing: generated |
 
 The GitHub App has `Contents: Read-only` and is installed only on the `platform-gitops` and
 `platform-apis` repositories.
