@@ -236,8 +236,162 @@ Resources:
           - Effect: Allow
             Principal: {Service: pods.eks.amazonaws.com}
             Action: ["sts:AssumeRole", "sts:TagSession"]
-      ManagedPolicyArns:
-        - arn:aws:iam::aws:policy/AdministratorAccess
+      # Only what the activated managed resources need (activation policies of platform-gitops and
+      # platform-apis); a new managed kind needs its actions here. Inline, so Crossplane cannot rewrite it.
+      Policies:
+        - PolicyName: iam
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Only roles that carry the boundary of cloud-bootstrap's GitHub OIDC stack.
+              - Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:UpdateRole
+                  - iam:UpdateRoleDescription
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/*
+                Condition:
+                  StringEquals:
+                    "iam:PermissionsBoundary": !Sub arn:aws:iam::${AWS::AccountId}:policy/logistics-workload-boundary
+              # These have no boundary condition key.
+              - Effect: Allow
+                Action: [iam:TagRole, iam:UntagRole]
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/*
+              - Effect: Allow
+                Action: [iam:Get*, iam:List*]
+                Resource: "*"
+              - Effect: Allow
+                Action: iam:RemoveRoleFromInstanceProfile
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:instance-profile/*
+              - Effect: Allow
+                Action:
+                  - iam:CreatePolicy
+                  - iam:DeletePolicy
+                  - iam:CreatePolicyVersion
+                  - iam:DeletePolicyVersion
+                  - iam:SetDefaultPolicyVersion
+                  - iam:TagPolicy
+                  - iam:UntagPolicy
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:policy/*-loki-storage
+              - Effect: Deny
+                Action:
+                  - iam:CreatePolicyVersion
+                  - iam:DeletePolicyVersion
+                  - iam:SetDefaultPolicyVersion
+                  - iam:DeletePolicy
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:policy/logistics-workload-boundary
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/*
+                Condition:
+                  StringEquals:
+                    "iam:PassedToService": [eks.amazonaws.com, ec2.amazonaws.com, pods.eks.amazonaws.com]
+              # Roles of CloudFormation stacks: none of them is for Crossplane to hand out or change.
+              - Effect: Deny
+                Action: [iam:PassRole, iam:TagRole, iam:UntagRole]
+                Resource:
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/core-*Role-*
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/GitHubActionsOIDCProviderRole
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/idp-cloudformation
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/idp-ExecutionRole-*
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/idp-actions
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/logistics-*
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/CloudFormationGitSync
+              - Effect: Allow
+                Action: iam:CreateServiceLinkedRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/aws-service-role/*
+        - PolicyName: services
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Network of child platforms.
+              - Effect: Allow
+                Action:
+                  - ec2:Describe*
+                  - ec2:CreateVpc
+                  - ec2:ModifyVpcAttribute
+                  - ec2:DeleteVpc
+                  - ec2:CreateSubnet
+                  - ec2:ModifySubnetAttribute
+                  - ec2:DeleteSubnet
+                  - ec2:CreateInternetGateway
+                  - ec2:AttachInternetGateway
+                  - ec2:DetachInternetGateway
+                  - ec2:DeleteInternetGateway
+                  - ec2:AllocateAddress
+                  - ec2:DisassociateAddress
+                  - ec2:ReleaseAddress
+                  - ec2:CreateNatGateway
+                  - ec2:DeleteNatGateway
+                  - ec2:CreateRouteTable
+                  - ec2:DeleteRouteTable
+                  - ec2:AssociateRouteTable
+                  - ec2:ReplaceRouteTableAssociation
+                  - ec2:DisassociateRouteTable
+                  - ec2:CreateRoute
+                  - ec2:ReplaceRoute
+                  - ec2:DeleteRoute
+                  - ec2:CreateTags
+                  - ec2:DeleteTags
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - eks:CreateCluster
+                  - eks:DescribeCluster
+                  - eks:UpdateClusterConfig
+                  - eks:UpdateClusterVersion
+                  - eks:DeleteCluster
+                  - eks:DescribeUpdate
+                  - eks:List*
+                  - eks:TagResource
+                  - eks:UntagResource
+                  - eks:CreatePodIdentityAssociation
+                  - eks:DescribePodIdentityAssociation
+                  - eks:UpdatePodIdentityAssociation
+                  - eks:DeletePodIdentityAssociation
+                Resource: "*"
+              # The cluster Crossplane itself runs on belongs to this stack.
+              - Effect: Deny
+                Action:
+                  - eks:UpdateClusterConfig
+                  - eks:UpdateClusterVersion
+                  - eks:DeleteCluster
+                  - eks:CreatePodIdentityAssociation
+                  - eks:UpdatePodIdentityAssociation
+                  - eks:DeletePodIdentityAssociation
+                Resource:
+                  - !Sub arn:aws:eks:*:${AWS::AccountId}:cluster/core-eks
+                  - !Sub arn:aws:eks:*:${AWS::AccountId}:podidentityassociation/core-eks/*
+              - Effect: Allow
+                Action:
+                  - route53:CreateHostedZone
+                  - route53:ListHostedZones
+                  - route53:ListHostedZonesByName
+                  - route53:GetChange
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - route53:GetHostedZone
+                  - route53:UpdateHostedZoneComment
+                  - route53:DeleteHostedZone
+                  - route53:GetDNSSEC
+                  - route53:ChangeResourceRecordSets
+                  - route53:ListResourceRecordSets
+                  - route53:ChangeTagsForResource
+                  - route53:ListTagsForResource
+                Resource: arn:aws:route53:::hostedzone/*
+              # Loki buckets, emptied on delete.
+              - Effect: Allow
+                Action: s3:*
+                Resource:
+                  - !Sub arn:aws:s3:::*-loki-storage-${AWS::AccountId}
+                  - !Sub arn:aws:s3:::*-loki-storage-${AWS::AccountId}/*
 
   CrossplanePodIdentity:
     Type: AWS::EKS::PodIdentityAssociation
