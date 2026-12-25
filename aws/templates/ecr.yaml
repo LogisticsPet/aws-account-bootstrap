@@ -1,0 +1,87 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Central container registry. One ECR repository per image and one GitHub Actions push role per source repository. Exists without the core platform.
+Parameters:
+  GitHubOrg:
+    Type: String
+    Description: Github Organization.
+  IdpRepositoryId:
+    Type: String
+    Description: ID of the platform-portal repository on GitHub (gh api repos/<org>/platform-portal -q .id).
+    AllowedPattern: "^[0-9]+$"
+    ConstraintDescription: Must be the numeric repository ID.
+Resources:
+  IdpRepository:
+    Type: AWS::ECR::Repository
+    # Images outlive the stack.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RepositoryName: logistics/idp
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Keep the last 5 images",
+                "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 5},
+                "action": {"type": "expire"}
+              }
+            ]
+          }
+      Tags:
+        - Key: managed-by
+          Value: cloudformation
+  IdpPushRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Lets the main branch of the platform-portal repository push its image.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              # Created by the github-oidc stack.
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Condition:
+              StringEquals:
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+                # GitHub's immutable subject, as in github-oidc.yaml.
+                "token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubOrg}@191612271/platform-portal@${IdpRepositoryId}:ref:refs/heads/main"
+      Policies:
+        - PolicyName: PushIdpImage
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:InitiateLayerUpload
+                  - ecr:UploadLayerPart
+                  - ecr:CompleteLayerUpload
+                  - ecr:PutImage
+                Resource: !GetAtt IdpRepository.Arn
+Outputs:
+  IdpRepositoryArn:
+    Description: ARN of the logistics/idp repository.
+    Value: !GetAtt IdpRepository.Arn
+    Export:
+      Name: logistics-ecr-idp-arn
+  IdpRepositoryUri:
+    Description: URI of the logistics/idp repository.
+    Value: !GetAtt IdpRepository.RepositoryUri
+    Export:
+      Name: logistics-ecr-idp-uri
+  IdpPushRoleArn:
+    Description: Role that the platform-portal image workflow assumes.
+    Value: !GetAtt IdpPushRole.Arn
+    Export:
+      Name: logistics-ecr-idp-push-role-arn

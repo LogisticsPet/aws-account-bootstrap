@@ -13,6 +13,7 @@ The following CloudFormation templates are available:
 
 1. `aws/templates/github-oidc.yaml`: This template sets up an OIDC provider, IAM Role and IAM Policy with Required policy set of permissions for GitHub authentication.
 2. `aws/templates/secrets.yaml`: This template sets up the [Secrets Manager entries](#secrets) that the platforms read through External Secrets Operator.
+3. `aws/templates/ecr.yaml`: the [container registry](#container-registry) and the roles that push to it.
 
 ## Usage
 
@@ -144,16 +145,20 @@ To use these templates, follow these steps:
       "Effect": "Allow",
       "Action": [
         "ecr:CreateRepository",
-        "ecr:DeleteRepository",
         "ecr:DescribeRepositories",
         "ecr:TagResource",
         "ecr:GetRepositoryPolicy",
         "ecr:SetRepositoryPolicy",
         "ecr:DeleteRepositoryPolicy",
         "ecr:ListTagsForResource",
-        "ecr:PutLifecyclePolicy"
+        "ecr:PutLifecyclePolicy",
+        "ecr:GetLifecyclePolicy",
+        "ecr:DeleteLifecyclePolicy",
+        "ecr:PutImageScanningConfiguration",
+        "ecr:PutImageTagMutability",
+        "ecr:UntagResource"
       ],
-      "Resource": "arn:aws:ecr:*:<account-id>:repository/*"
+      "Resource": "arn:aws:ecr:*:<account-id>:repository/logistics/*"
     }
   ]
 }
@@ -203,6 +208,25 @@ The role that created the stack and the IAM user named in `aws/stacks/core.yaml`
 ```bash
 aws eks update-kubeconfig --name core-eks --region eu-central-1
 ```
+
+## Container registry
+
+The `ecr` stack holds one ECR repository per image, so that images can be pushed when `core` does not exist.
+
+| Repository | Pushed from | Keeps |
+|---|---|---|
+| `logistics/idp` | `platform-portal`, `main` | 5 images |
+
+The stack exports `logistics-ecr-idp-arn`, `logistics-ecr-idp-uri` and `logistics-ecr-idp-push-role-arn`.
+Deleting the stack keeps the repository; a new stack then needs a resource import.
+
+To deploy it:
+
+1. The `github-oidc` stack exists, and `platform-portal` is on GitHub.
+2. Update the Git Sync role with the `ecr` statement above (`aws/iam/cf-git-sync-role-policy.json`).
+3. Check that `IdpRepositoryId` in `aws/stacks/ecr.yaml` matches `gh api repos/LogisticsPet/platform-portal -q .id`
+   (a new organisation or repository has other IDs), and merge to `main`.
+4. Create a CloudFormation stack with Git Sync, in `eu-central-1`, using that file.
 
 ## Secrets
 
