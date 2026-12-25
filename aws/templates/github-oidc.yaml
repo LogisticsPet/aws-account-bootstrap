@@ -555,6 +555,61 @@ Resources:
               - !Sub arn:aws:ecs:eu-central-1:${AWS::AccountId}:cluster/idp
               - !Sub arn:aws:ecs:eu-central-1:${AWS::AccountId}:service/idp/idp
               - !Sub arn:aws:ecs:eu-central-1:${AWS::AccountId}:task-definition/idp:*
+  # Ceiling of every role that Crossplane creates: CrossplaneRole in aws/stacks/core.yaml may only create and
+  # change roles that carry it. In this stack because it survives Core destroy and no role of core or the deploy
+  # role can change it. Keep the name: platform-gitops and platform-apis refer to it.
+  WorkloadBoundaryPolicy:
+    Type: "AWS::IAM::ManagedPolicy"
+    Properties:
+      ManagedPolicyName: logistics-workload-boundary
+      Description: Permissions boundary of the roles Crossplane creates.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          # What the tools and the EKS managed policies of child platforms use.
+          - Effect: Allow
+            Action:
+              - ec2:*
+              - elasticloadbalancing:*
+              - eks:*
+              - eks-auth:*
+              - ecr:*
+              - route53:*
+              - s3:*
+              - kms:*
+              - acm:*
+              - wafv2:*
+              - shield:*
+              - autoscaling:*
+              - cognito-idp:DescribeUserPoolClient
+              - signin:CreateBearerToken
+              - iam:Get*
+              - iam:List*
+              - iam:PassRole
+              - iam:AddRoleToInstanceProfile
+            Resource: "*"
+          - Effect: Allow
+            Action: iam:CreateServiceLinkedRole
+            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/aws-service-role/*
+          # Child platforms read their own secrets. Never logistics/flux/*: it holds the GitHub App key.
+          - Effect: Allow
+            Action:
+              - secretsmanager:GetSecretValue
+              - secretsmanager:DescribeSecret
+              - secretsmanager:ListSecretVersionIds
+              - secretsmanager:GetResourcePolicy
+            Resource: !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:logistics/platforms/*
+          # Roles made by CloudFormation carry no boundary, so none may be handed to a service.
+          - Effect: Deny
+            Action: iam:PassRole
+            Resource:
+              - !Sub arn:aws:iam::${AWS::AccountId}:role/core-*Role-*
+              - !Sub arn:aws:iam::${AWS::AccountId}:role/${GitHubActionsRole}
+              - !Sub arn:aws:iam::${AWS::AccountId}:role/idp-cloudformation
+              - !Sub arn:aws:iam::${AWS::AccountId}:role/idp-ExecutionRole-*
+              - !Sub arn:aws:iam::${AWS::AccountId}:role/idp-actions
+              - !Sub arn:aws:iam::${AWS::AccountId}:role/logistics-*
+              - !Sub arn:aws:iam::${AWS::AccountId}:role/CloudFormationGitSync
   GitHubOIDCProvider:
     Type: "AWS::IAM::OIDCProvider"
     Properties:
