@@ -11,6 +11,7 @@ Plan: `../../documentation/docs/infrastructure/adr-implementation-plan.md`. Phas
 - `.github/workflows/core-create.yml`, `core-destroy.yml` **Core create** / **Core destroy**; each stage is a step, with no script files
 - Non-sensitive settings of `core` (region, root domain, ACME server) are in the workflows' `env`; region and domain are in both
 - `aws/templates/` are deployed as written; there is no render step
+- `aws/templates/ecr.yaml` central container registry: what must exist without `core`, with one push role per source repository
 - `aws/stacks/` the other files here are Git sync deployment files: a merge to `main` deploys them; `core.yaml` is not synced
 - Deploy role policies are inline in `aws/templates/github-oidc.yaml`, limited to what `aws/stacks/core.yaml` and the workflows need
 - `aws/iam/cf-git-sync-role-policy.json` policy of the Git sync role, applied by hand
