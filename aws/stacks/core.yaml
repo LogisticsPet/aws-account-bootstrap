@@ -278,7 +278,10 @@ Resources:
                   - iam:SetDefaultPolicyVersion
                   - iam:TagPolicy
                   - iam:UntagPolicy
-                Resource: !Sub arn:aws:iam::${AWS::AccountId}:policy/*-loki-storage
+                Resource:
+                  - !Sub arn:aws:iam::${AWS::AccountId}:policy/*-loki-storage
+                  - !Sub arn:aws:iam::${AWS::AccountId}:policy/*-cert-manager-route53
+                  - !Sub arn:aws:iam::${AWS::AccountId}:policy/*-external-dns
               - Effect: Deny
                 Action:
                   - iam:CreatePolicyVersion
